@@ -45,7 +45,7 @@ class ProjectFileStoreTest {
         ecosystem = Ecosystem.TACHYOMI_API_1_6,
     )
 
-    private fun ok(result: TaiyoshiResult<CreatorProject>): CreatorProject =
+    private fun <T> ok(result: TaiyoshiResult<T>): T =
         (result as TaiyoshiResult.Success).value
 
     @Test

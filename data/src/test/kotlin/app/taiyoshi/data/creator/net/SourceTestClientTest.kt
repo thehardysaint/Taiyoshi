@@ -37,7 +37,7 @@ class SourceTestClientTest {
      */
     private fun fixturePolicy(url: String): String? {
         if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) return null
-        return UrlPolicy.check(url)
+        return (UrlPolicy.check(url) as? UrlPolicy.Decision.Blocked)?.reason
     }
 
     @Before
@@ -96,10 +96,10 @@ class SourceTestClientTest {
             server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/again"))
         }
         val resp = ok(client.fetch(server.url("/loop").toString()))
-        assertTrue(resp.redirects.size <= 5, "redirect chain must be capped")
+        assertTrue("redirect chain must be capped", resp.redirects.size <= 5)
         assertTrue(
-            resp.diagnostics.any { it.kind == SourceTester.DiagnosticKind.INFO },
             "cap must be reported",
+            resp.diagnostics.any { it.kind == SourceTester.DiagnosticKind.INFO },
         )
     }
 
@@ -108,7 +108,7 @@ class SourceTestClientTest {
         val big = "A".repeat((SourceTestClient.MAX_BODY_BYTES + 4096).toInt())
         server.enqueue(MockResponse().setResponseCode(200).setBody(big))
         val resp = ok(client.fetch(server.url("/big").toString()))
-        assertTrue(resp.truncated, "over-cap body must be flagged")
+        assertTrue("over-cap body must be flagged", resp.truncated)
         assertEquals(SourceTestClient.MAX_BODY_BYTES, resp.bodyBytes)
         assertTrue(resp.bodyPreview.length <= SourceTestClient.PREVIEW_CHARS)
     }
@@ -143,8 +143,8 @@ class SourceTestClientTest {
     @Test
     fun metadataIpIsBlockedBeforeAnyRequest() = runBlocking {
         val result = client.fetch("http://169.254.169.254/latest/meta-data/")
-        assertTrue(result is TaiyoshiResult.Error, "metadata IP must be refused")
-        assertEquals(0, server.requestCount, "no request may leave the app")
+        assertTrue("metadata IP must be refused", result is TaiyoshiResult.Error)
+        assertEquals("no request may leave the app", 0, server.requestCount)
     }
 
     @Test
@@ -154,10 +154,10 @@ class SourceTestClientTest {
         )
         val resp = ok(client.fetch(server.url("/open").toString()))
         assertTrue(
-            resp.diagnostics.any { it.kind == SourceTester.DiagnosticKind.BLOCKED },
             "private redirect target must be blocked",
+            resp.diagnostics.any { it.kind == SourceTester.DiagnosticKind.BLOCKED },
         )
-        assertEquals(1, server.requestCount, "the private hop must not be requested")
+        assertEquals("the private hop must not be requested", 1, server.requestCount)
     }
 
     @Test

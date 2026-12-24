@@ -21,6 +21,17 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Surface failing unit tests (name + assertion) in the CI log so the
+// ci-run.sh annotation can report them — Gradle hides them by default.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStackTraces = true
+        showCauses = true
+    }
+}
+
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))

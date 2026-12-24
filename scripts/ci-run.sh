@@ -22,7 +22,7 @@ if [ "$rc" -ne 0 ]; then
     DIAG="$(mktemp)"
     {
       echo "== errors (first 10, 240 chars) =="
-      grep -E '^(e: |.*error\[E[0-9]+\]|.*error: |.*FAILED$)' "$LOG" | head -10 | cut -c1-240
+      grep -E '^(e: |.*error\[E[0-9]+\]|.*error: |.*FAILED$)|AssertionError' "$LOG" | head -10 | cut -c1-240
       echo "== failure block (first 12 lines) =="
       awk '/^FAILURE:/{f=1} f' "$LOG" | head -12 | cut -c1-240
       echo "== last 3 lines =="

@@ -56,17 +56,20 @@ class RemoteBuildProvider(
                     TaiyoshiFailure.Validation("build service not configured"),
                 )
             }
+            // JsonWriter.escape() escapes the string BODY only — the
+            // surrounding quotes are the caller's job.
+            fun quoted(value: String): String = "\"${JsonWriter.escape(value)}\""
             val payload = buildString {
                 append("{\"projectId\":")
-                append(JsonWriter.escape(projectId))
+                append(quoted(projectId))
                 append(",\"files\":{")
                 var first = true
                 for ((path, content) in files) {
                     if (!first) append(',')
                     first = false
-                    append(JsonWriter.escape(path))
+                    append(quoted(path))
                     append(':')
-                    append(JsonWriter.escape(content))
+                    append(quoted(content))
                 }
                 append("}}")
             }

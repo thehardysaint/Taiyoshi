@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:network"))
     implementation(project(":core:security"))
+    implementation(project(":core:preferences"))
     implementation(project(":domain:extensions"))
     implementation(project(":domain:repositories"))
     implementation(project(":domain:compatibility"))

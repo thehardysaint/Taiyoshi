@@ -139,6 +139,9 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:database"))
+    // TaiyoshiDatabase is a RoomDatabase; the composition root calls
+    // database.close(), so Room's supertype must be on the app cp.
+    implementation(libs.room.runtime)
     implementation(project(":core:network"))
     implementation(project(":core:preferences"))
     implementation(project(":core:security"))

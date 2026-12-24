@@ -248,6 +248,6 @@ class ProjectFileStore(private val root: File) : ProjectStorage {
     private fun <T> TaiyoshiResult<T>.mapError(transform: (TaiyoshiFailure) -> TaiyoshiFailure): TaiyoshiResult<T> =
         when (this) {
             is TaiyoshiResult.Success -> this
-            is TaiyoshiResult.Error -> TaiyoshiResult.failure(transform(error))
+            is TaiyoshiResult.Error -> TaiyoshiResult.failure(transform(failure))
         }
 }

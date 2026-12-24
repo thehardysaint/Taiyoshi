@@ -35,6 +35,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.okhttp)
     implementation(libs.room.ktx)
 
     testImplementation(libs.junit)

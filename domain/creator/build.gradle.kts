@@ -14,5 +14,6 @@ kotlin {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":domain:extensions"))
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }

@@ -112,7 +112,7 @@ fun DetailsStep(state: CreatorUiState, viewModel: CreatorViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = checked,
-                        onValueChange = { on ->
+                        onCheckedChange = { on ->
                             viewModel.editProject { p ->
                                 val next = p.capabilities.toMutableSet()
                                 if (on) next += cap else next -= cap
@@ -226,8 +226,12 @@ fun SelectorsStep(state: CreatorUiState, viewModel: CreatorViewModel) {
         }
         FieldIssues(report, "list.entrySelector")
         config.list?.let { list ->
-            RuleEditor("Title rule", list.title) { r -> set { c -> c.copy(list = list.copy(title = r)) } }
-            RuleEditor("URL rule", list.url) { r -> set { c -> c.copy(list = list.copy(url = r)) } }
+            RuleEditor("Title rule", list.title) { r ->
+                if (r != null) set { c -> c.copy(list = list.copy(title = r)) }
+            }
+            RuleEditor("URL rule", list.url) { r ->
+                if (r != null) set { c -> c.copy(list = list.copy(url = r)) }
+            }
             RuleEditor("Cover rule (optional)", list.cover, nullable = true) { r ->
                 set { c -> c.copy(list = list.copy(cover = r)) }
             }
@@ -267,8 +271,12 @@ fun SelectorsStep(state: CreatorUiState, viewModel: CreatorViewModel) {
         }
         FieldIssues(report, "chapters.entrySelector")
         config.chapters?.let { ch ->
-            RuleEditor("Title", ch.title) { r -> set { c -> c.copy(chapters = ch.copy(title = r)) } }
-            RuleEditor("URL", ch.url) { r -> set { c -> c.copy(chapters = ch.copy(url = r)) } }
+            RuleEditor("Title", ch.title) { r ->
+                if (r != null) set { c -> c.copy(chapters = ch.copy(title = r)) }
+            }
+            RuleEditor("URL", ch.url) { r ->
+                if (r != null) set { c -> c.copy(chapters = ch.copy(url = r)) }
+            }
         }
     }
 
@@ -276,7 +284,9 @@ fun SelectorsStep(state: CreatorUiState, viewModel: CreatorViewModel) {
         val pages = config.pages
         if (pages != null) {
             val pg = pages
-            RuleEditor("Image rule", pg.image) { r -> set { c -> c.copy(pages = pg.copy(image = r)) } }
+            RuleEditor("Image rule", pg.image) { r ->
+                if (r != null) set { c -> c.copy(pages = pg.copy(image = r)) }
+            }
         } else {
             Button(onClick = { set { c -> c.copy(pages = PageDefaults()) } }) {
                 Text("Add page-image extraction")
@@ -334,10 +344,10 @@ private fun RuleEditor(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = rule.multiple, onValueChange = { onChange(rule.copy(multiple = it)) })
+                    Checkbox(checked = rule.multiple, onCheckedChange = { onChange(rule.copy(multiple = it)) })
                     Text("All matches", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.width(12.dp))
-                    Checkbox(checked = rule.optional, onValueChange = { onChange(rule.copy(optional = it)) })
+                    Checkbox(checked = rule.optional, onCheckedChange = { onChange(rule.copy(optional = it)) })
                     Text("Optional", style = MaterialTheme.typography.bodySmall)
                 }
                 if (rule.multiple) {

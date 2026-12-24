@@ -42,7 +42,11 @@ if [ -z "$JUNIT_JAR" ]; then
     [ -f "$candidate" ] && JUNIT_JAR="$candidate" && break
   done
 fi
-[ -f "${JUNIT_JAR:-}" ] || { echo "ERROR: junit jar not found; set JUNIT_JAR"; exit 1; }
+# JUNIT_JAR may be a colon-separated classpath (junit + hamcrest in CI).
+IFS=':' read -r -a JUNIT_ENTRIES <<< "${JUNIT_JAR:-}"
+for entry in "${JUNIT_ENTRIES[@]}"; do
+  [ -f "$entry" ] || { echo "ERROR: junit classpath entry not found: '$entry'; set JUNIT_JAR"; exit 1; }
+done
 
 COROUTINES_JAR="$(ls "$KOTLINC_HOME"/lib/kotlinx-coroutines-core-jvm*.jar 2>/dev/null | head -1 || true)"
 [ -f "${COROUTINES_JAR:-}" ] || { echo "ERROR: kotlinx-coroutines jar missing from $KOTLINC_HOME/lib"; exit 1; }

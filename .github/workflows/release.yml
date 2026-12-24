@@ -16,9 +16,6 @@ on:
 permissions:
   contents: write
 
-env:
-  NDK_VERSION: "26.3.11579264"
-
 jobs:
   preflight:
     name: Release preflight (signing identity required)
@@ -41,9 +38,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up NDK
-        uses: android-actions/setup-android@v3
-      - run: sdkmanager --install "ndk;${NDK_VERSION}"
+      - name: Check preinstalled NDK
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" bash -c '
+            echo "ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-MISSING}"
+            test -d "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" || { echo "NDK llvm toolchain missing"; exit 1; }
+          '
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -55,14 +55,10 @@ jobs:
             x86_64-linux-android
 
       - name: Compile all ABI variants
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
-        run: scripts/compile-native.sh
+        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/compile-native.sh
 
       - name: Verify JNI symbols in all ABIs
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
-        run: scripts/verify-native-symbols.sh
+        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/verify-native-symbols.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -78,14 +74,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - run: sdkmanager --install "ndk;${NDK_VERSION}" "build-tools;35.0.0" "platforms;android-35"
+      - name: Check preinstalled Android toolchain
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" bash -c '
+            echo "ANDROID_HOME=${ANDROID_HOME:-MISSING}"
+            ls "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+            ls "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            ls "$ANDROID_HOME/platforms/android-35/android.jar"
+          '
 
       - uses: actions/download-artifact@v4
         with:
@@ -104,33 +105,36 @@ jobs:
 
       - name: Build release APKs (ABI splits + universal)
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
           TAIYOSHI_STORE_PASSWORD: ${{ secrets.TAIYOSHI_STORE_PASSWORD }}
           TAIYOSHI_KEY_ALIAS: ${{ secrets.TAIYOSHI_KEY_ALIAS }}
           TAIYOSHI_KEY_PASSWORD: ${{ secrets.TAIYOSHI_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease --stacktrace
 
       - name: Verify ABI coverage
-        run: python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
+        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
 
       - name: Inspect package identity
         run: |
-          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
-          "$AAPT2" dump badging app/build/outputs/apk/release/Taiyoshi-universal.apk \
-            | grep -E "^package:|^native-code:"
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" bash -c '
+            AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+            "$AAPT2" dump badging app/build/outputs/apk/release/Taiyoshi-universal.apk | grep -E "^package:|^native-code:"
+          '
 
       - name: Verify signatures (same certificate on all five)
         run: |
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          CERTS=""
-          for apk in app/build/outputs/apk/release/Taiyoshi-*.apk; do
-            echo "--- $apk"
-            "$APKSIGNER" verify --print-certs "$apk" | grep -E "Verified using|Signer #1 certificate SHA-256"
-            fp=$("$APKSIGNER" verify --print-certs "$apk" | grep "Signer #1 certificate SHA-256" | awk '{print $NF}')
-            CERTS="$CERTS $fp"
-          done
-          uniq_count=$(echo $CERTS | tr ' ' '\n' | sort -u | grep -c .)
-          [ "$uniq_count" -eq 1 ] || { echo "FAIL: APKs signed with different certificates"; exit 1; }
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" bash -c '
+            APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+            CERTS=""
+            for apk in app/build/outputs/apk/release/Taiyoshi-*.apk; do
+              echo "--- $apk"
+              "$APKSIGNER" verify --print-certs "$apk" | grep -E "Verified using|Signer #1 certificate SHA-256"
+              fp=$("$APKSIGNER" verify --print-certs "$apk" | grep "Signer #1 certificate SHA-256" | awk "{print \$NF}")
+              CERTS="$CERTS $fp"
+            done
+            uniq_count=$(echo $CERTS | tr " " "\n" | sort -u | grep -c .)
+            [ "$uniq_count" -eq 1 ] || { echo "FAIL: APKs signed with different certificates"; exit 1; }
+            echo "All five APKs share one certificate"
+          '
 
       - name: Collect artifacts
         run: |

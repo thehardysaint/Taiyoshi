@@ -7,22 +7,27 @@
     <!-- Required to hand a downloaded extension APK to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Taiyoshi's core job is enumerating installed extensions and reader
-         apps; QUERY_ALL_PACKAGES is required for that discovery on API 30+.
-         This app is distributed outside Play Store (sideload/GitHub). -->
-    <uses-permission
-        android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:ignore="QueryAllPackagesPermission" />
-
-    <!-- Belt-and-braces: explicit queries for known reader forks so
-         detection keeps working even if QUERY_ALL_PACKAGES is stripped. -->
+    <!-- Package visibility: Taiyoshi declares ONLY targeted <queries>
+         entries for the known reader forks (and their common build
+         suffixes). QUERY_ALL_PACKAGES is deliberately NOT requested —
+         reader detection works through these entries; extension-package
+         discovery on API 30+ is visibility-limited and the UI says so
+         instead of holding a broad permission. -->
     <queries>
         <package android:name="eu.kanade.tachiyomi" />
         <package android:name="app.mihon" />
-        <package android:name="com.komikku" />
+        <package android:name="app.mihon.dev" />
+        <package android:name="app.mihon.foss" />
+        <package android:name="app.mihon.debug" />
+        <package android:name="app.komikku" />
+        <package android:name="app.komikku.dev" />
+        <package android:name="app.komikku.rt" />
         <package android:name="eu.kanade.tachiyomi.sy" />
+        <package android:name="eu.kanade.tachiyomi.sy.debug" />
         <package android:name="eu.kanade.tachiyomi.j2k" />
         <package android:name="eu.kanade.tachiyomi.az" />
+        <package android:name="eu.kanade.tachiyomi.az.debug" />
+        <package android:name="eu.kanade.tachiyomi.az.rt" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />

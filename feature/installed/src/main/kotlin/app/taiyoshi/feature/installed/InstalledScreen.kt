@@ -98,8 +98,14 @@ fun InstalledScreen(viewModel: InstalledViewModel) {
                 EmptyState(
                     icon = Icons.Outlined.Extension,
                     title = "No extensions installed",
-                    description = "Extensions installed by your reader app will appear here, " +
-                        "along with their update status.",
+                    description = if (state.discoveryLimited) {
+                        "Android package visibility limits which extension packages Taiyoshi " +
+                            "can see on this device. Extensions installed by your reader may " +
+                            "not be listed — Taiyoshi does not request broad package access."
+                    } else {
+                        "Extensions installed by your reader app will appear here, " +
+                            "along with their update status."
+                    },
                 )
 
             else -> InstalledList(state, viewModel)
@@ -158,10 +164,15 @@ private fun InstalledList(state: InstalledUiState, viewModel: InstalledViewModel
             }
         }
 
-        if (state.readerApps.isNotEmpty()) {
+        item {
+            ReaderSelectionRow(state, viewModel)
+        }
+
+        if (state.discoveryLimited) {
             item {
                 Text(
-                    text = "Readers: " + state.readerApps.joinToString { it.label },
+                    text = "Package visibility is limited: only readers declared in " +
+                        "Taiyoshi's queries are visible. Broad package access is not requested.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -170,6 +181,49 @@ private fun InstalledList(state: InstalledUiState, viewModel: InstalledViewModel
 
         items(state.entries, key = { it.extension.packageName }) { entry ->
             InstalledRow(entry, viewModel)
+        }
+    }
+}
+
+@Composable
+private fun ReaderSelectionRow(state: InstalledUiState, viewModel: InstalledViewModel) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = if (state.selectedReaderPackage != null) {
+                "Selected reader: ${state.selectedReaderPackage}"
+            } else if (state.readerApps.isNotEmpty()) {
+                "Detected readers: " + state.readerApps.joinToString { it.label }
+            } else {
+                "No reader detected — select one manually"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.readerApps.isNotEmpty() || state.selectedReaderPackage != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.readerApps.forEach { reader ->
+                    val selected = state.selectedReaderPackage == reader.packageName
+                    TextButton(onClick = {
+                        viewModel.selectReader(if (selected) null else reader.packageName)
+                    }) {
+                        Text(if (selected) "✓ ${reader.label}" else reader.label)
+                    }
+                }
+                if (state.selectedReaderPackage != null &&
+                    state.readerApps.none { it.packageName == state.selectedReaderPackage }
+                ) {
+                    Text(
+                        text = state.selectedReaderPackage ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }

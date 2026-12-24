@@ -60,6 +60,9 @@ fun RepositoriesScreen(
                     }
                 },
                 actions = {
+                    if (state.isBusy) {
+                        TextButton(onClick = viewModel::cancelOperation) { Text("Cancel") }
+                    }
                     TextButton(
                         onClick = viewModel::refreshAll,
                         enabled = !state.isBusy && repos.isNotEmpty(),
@@ -151,26 +154,62 @@ fun RepositoriesScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (state.isBusy) {
+                    state.probe?.let { probe ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "Detected ${probe.format.name} · ${probe.extensionCount} extension(s)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Name: ${probe.name}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        probe.signingKeyFingerprint?.let { fp ->
+                            Text(
+                                text = "Signing key: ${fp.take(16)}…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = "Confirm to add — you can remove it at any time.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (state.isBusy || state.isProbing) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Validating and fetching index…",
+                            text = if (state.isBusy) "Fetching index…" else "Probing repository…",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = viewModel::addRepository,
-                    enabled = !state.isBusy && state.addUrl.isNotBlank(),
-                ) { Text("Add") }
+                when {
+                    state.probe != null -> TextButton(
+                        onClick = viewModel::confirmAddRepository,
+                        enabled = !state.isBusy,
+                    ) { Text("Add") }
+                    else -> TextButton(
+                        onClick = viewModel::probeRepository,
+                        enabled = !state.isProbing && state.addUrl.isNotBlank(),
+                    ) { Text(if (state.isProbing) "Checking…" else "Check") }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showAddDialog(false) }) { Text("Cancel") }
             },
         )
     }
+}
+
+private fun formatSyncTime(epochMillis: Long): String {
+    val formatter = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+    formatter.timeZone = java.util.TimeZone.getDefault()
+    return formatter.format(java.util.Date(epochMillis))
 }
 
 @Composable
@@ -232,6 +271,34 @@ private fun RepositoryCard(
                     Text("Enabled", style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.width(4.dp))
                     Switch(checked = repo.enabled, onCheckedChange = onEnabledChange)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = buildString {
+                        repo.lastIndexFormat?.let { append(it) }
+                        repo.lastGoodSyncAt?.let {
+                            if (isNotEmpty()) append(" · ")
+                            append("last sync ")
+                            append(formatSyncTime(it))
+                        } ?: run {
+                            if (isNotEmpty()) append(" · ")
+                            append("never synced")
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                repo.signingKeyFingerprint?.let { fp ->
+                    Text(
+                        text = "key ${fp.take(8)}…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

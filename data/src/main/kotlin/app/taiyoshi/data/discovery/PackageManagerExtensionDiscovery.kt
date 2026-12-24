@@ -25,9 +25,17 @@ class PackageManagerExtensionDiscovery(
     private val packageManager: PackageManager get() = context.packageManager
 
     override fun discoverInstalledExtensions(): List<InstalledExtension> {
-        val packages = packageManager.getInstalledPackages(0)
+        // GET_CONFIGURATIONS|GET_META_DATA exposes `uses-feature
+        // tachiyomi.extension` (reqFeatures) — the ecosystem's official
+        // extension marker — with a package-name heuristic as fallback.
+        @Suppress("DEPRECATION")
+        val flags = PackageManager.GET_CONFIGURATIONS or PackageManager.GET_META_DATA
+        val packages = packageManager.getInstalledPackages(flags)
         return packages.mapNotNull { info ->
-            if (!ExtensionPackageConventions.isExtensionPackage(info.packageName)) return@mapNotNull null
+            val byFeature = info.reqFeatures?.any { it.name == EXTENSION_FEATURE } == true
+            if (!byFeature && !ExtensionPackageConventions.isExtensionPackage(info.packageName)) {
+                return@mapNotNull null
+            }
             val label = try {
                 info.applicationInfo?.let { packageManager.getApplicationLabel(it).toString() }
                     ?: info.packageName
@@ -47,14 +55,18 @@ class PackageManagerExtensionDiscovery(
     }
 
     override fun discoverReaderApps(): List<InstalledReaderApp> {
+        val seen = HashSet<String>()
         return ReaderFork.entries
-            .filter { it.applicationId.isNotEmpty() }
-            .mapNotNull { fork ->
+            .flatMap { fork -> fork.applicationIds }
+            .distinct()
+            .mapNotNull { pkg ->
+                if (!seen.add(pkg)) return@mapNotNull null
                 val info = try {
-                    packageManager.getPackageInfo(fork.applicationId, 0)
+                    packageManager.getPackageInfo(pkg, 0)
                 } catch (_: PackageManager.NameNotFoundException) {
                     null
                 } ?: return@mapNotNull null
+                val fork = ReaderFork.fromApplicationId(pkg)
                 val label = try {
                     info.applicationInfo?.let { packageManager.getApplicationLabel(it).toString() }
                         ?: fork.displayName
@@ -69,6 +81,16 @@ class PackageManagerExtensionDiscovery(
                 )
             }
     }
+
+    /**
+     * On API 30+ Taiyoshi declares only targeted `<queries>` entries
+     * (known reader packages) and deliberately does NOT request
+     * QUERY_ALL_PACKAGES, so extension packages installed by readers
+     * are usually invisible to `getInstalledPackages`. The UI must
+     * explain this instead of implying "nothing installed".
+     */
+    override fun isDiscoveryLimited(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     private fun versionCodeOf(info: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -96,6 +118,9 @@ class PackageManagerExtensionDiscovery(
     }
 
     companion object {
+        /** Ecosystem uses-feature marker declared by every extension APK. */
+        const val EXTENSION_FEATURE = "tachiyomi.extension"
+
         /** Exposed for tests: formats a raw certificate SHA-256. */
         fun fingerprintOf(certificateBytes: ByteArray): String =
             CertificateFingerprint(CertificateFingerprint.SHA_256, Hashing.sha256Hex(certificateBytes)).value

@@ -48,6 +48,8 @@ class AppContainer(
     val discovery: InstalledExtensionDiscovery = PackageManagerExtensionDiscovery(appContext)
     val installer: UpdateInstaller = UpdateInstallCoordinator(appContext, transport)
     val projectStorage: ProjectStorage = ProjectStore(appContext)
+    val readerSelection: app.taiyoshi.domain.extensions.ReaderSelection =
+        app.taiyoshi.data.prefs.DatastoreReaderSelection(preferences)
 
     // Domain services
     val repositoryManager = RepositoryManager(

@@ -40,6 +40,10 @@ data class InstalledUiState(
     val error: String? = null,
     val entries: List<InstalledEntry> = emptyList(),
     val readerApps: List<InstalledReaderApp> = emptyList(),
+    /** True when Android package visibility limits extension discovery. */
+    val discoveryLimited: Boolean = false,
+    /** Manually selected reader package; null = automatic detection. */
+    val selectedReaderPackage: String? = null,
     val isChecking: Boolean = false,
     val checkMessage: String? = null,
     val installingPackage: String? = null,
@@ -53,6 +57,7 @@ class InstalledViewModel(
     private val planner: UpdatePlanner,
     private val installer: UpdateInstaller,
     private val manager: app.taiyoshi.domain.repositories.RepositoryManager,
+    private val readerSelection: app.taiyoshi.domain.extensions.ReaderSelection,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(InstalledUiState())
@@ -60,6 +65,19 @@ class InstalledViewModel(
 
     init {
         refresh()
+        viewModelScope.launch {
+            readerSelection.observe().collect { pkg ->
+                _state.value = _state.value.copy(selectedReaderPackage = pkg)
+            }
+        }
+    }
+
+    /** Manual reader selection (fallback when automatic discovery fails). */
+    fun selectReader(packageName: String?) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { readerSelection.set(packageName) }
+            refresh()
+        }
     }
 
     fun refresh() {
@@ -71,6 +89,7 @@ class InstalledViewModel(
                     isLoading = false,
                     entries = entries,
                     readerApps = withContext(Dispatchers.IO) { discovery.discoverReaderApps() },
+                    discoveryLimited = discovery.isDiscoveryLimited(),
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
@@ -180,9 +199,10 @@ class InstalledViewModel(
             planner: UpdatePlanner,
             installer: UpdateInstaller,
             manager: app.taiyoshi.domain.repositories.RepositoryManager,
+            readerSelection: app.taiyoshi.domain.extensions.ReaderSelection,
         ) = viewModelFactory {
             initializer {
-                InstalledViewModel(discovery, store, planner, installer, manager)
+                InstalledViewModel(discovery, store, planner, installer, manager, readerSelection)
             }
         }
     }

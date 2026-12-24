@@ -90,7 +90,12 @@ fun TaiyoshiRoot(container: AppContainer) {
 
             composable(Destination.EXPLORE.route) {
                 val vm: ExploreViewModel = viewModel(
-                    factory = ExploreViewModel.factory(store = container.repositoryStore),
+                    factory = ExploreViewModel.factory(
+                        store = container.repositoryStore,
+                        registry = container.compatibilityRegistry,
+                        discovery = container.discovery,
+                        readerSelection = container.readerSelection,
+                    ),
                 )
                 ExploreScreen(viewModel = vm)
             }
@@ -103,6 +108,7 @@ fun TaiyoshiRoot(container: AppContainer) {
                         planner = container.updatePlanner,
                         installer = container.installer,
                         manager = container.repositoryManager,
+                        readerSelection = container.readerSelection,
                     ),
                 )
                 InstalledScreen(viewModel = vm)

@@ -27,6 +27,10 @@ data class RepositoryEntity(
     val lastGoodSyncAt: Long?,
     val lastAttemptAt: Long?,
     val lastError: String?,
+    /** Index format detected at the last successful sync (RepositoryFormat.name). */
+    val lastIndexFormat: String? = null,
+    /** SHA-256 signing-key fingerprint published by the repository, when valid. */
+    val signingKeyFingerprint: String? = null,
 )
 
 /**
@@ -48,6 +52,14 @@ data class CachedExtensionEntity(
     val versionCode: Long,
     val apkName: String,
     val nsfw: Boolean,
+    /** Optional metadata — only populated when the index format provides it. */
+    val description: String? = null,
+    val iconUrl: String? = null,
+    val apkUrl: String? = null,
+    val extensionLib: String? = null,
+    /** ContentWarning enum name (UNSPECIFIED/SAFE/MIXED/NSFW). */
+    val contentWarning: String? = null,
+    val signingKeyFingerprint: String? = null,
 )
 
 /** Sources belonging to a cached extension row. */
@@ -64,6 +76,9 @@ data class CachedSourceEntity(
     val name: String,
     val language: String,
     val baseUrl: String?,
+    /** Newline-separated mirror base URLs declared by the repository. */
+    val mirrors: String? = null,
+    val message: String? = null,
 )
 
 @Dao

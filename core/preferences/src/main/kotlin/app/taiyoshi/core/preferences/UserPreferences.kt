@@ -59,6 +59,20 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { it[KEY_LAST_UPDATE_CHECK] = millis }
     }
 
+    /**
+     * Manually selected reader package (null = automatic detection).
+     * Used when Android package visibility hides installed readers.
+     */
+    val selectedReaderPackage: Flow<String?> =
+        context.dataStore.data.map { it[KEY_SELECTED_READER] }
+
+    suspend fun setSelectedReaderPackage(packageName: String?) {
+        context.dataStore.edit { prefs ->
+            if (packageName == null) prefs.remove(KEY_SELECTED_READER)
+            else prefs[KEY_SELECTED_READER] = packageName
+        }
+    }
+
     companion object {
         const val THEME_SYSTEM = "system"
         const val THEME_LIGHT = "light"
@@ -70,5 +84,6 @@ class UserPreferences(private val context: Context) {
         private val KEY_REFRESH_REPOS_ON_START = booleanPreferencesKey("refresh_repos_on_start")
         private val KEY_BACKGROUND_REFRESH = booleanPreferencesKey("background_refresh")
         private val KEY_LAST_UPDATE_CHECK = longPreferencesKey("last_update_check_at")
+        private val KEY_SELECTED_READER = stringPreferencesKey("selected_reader_package")
     }
 }

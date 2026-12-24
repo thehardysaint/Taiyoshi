@@ -67,6 +67,12 @@ class RoomRepositoryStore(
                 versionCode = ext.versionCode,
                 apkName = ext.apkName,
                 nsfw = ext.nsfw,
+                description = ext.description,
+                iconUrl = ext.iconUrl,
+                apkUrl = ext.apkUrl,
+                extensionLib = ext.extensionLib,
+                contentWarning = ext.contentWarning.name,
+                signingKeyFingerprint = ext.signingKeyFingerprint,
             )
         }
         val sources = index.extensions.flatMap { ext ->
@@ -78,6 +84,8 @@ class RoomRepositoryStore(
                     name = src.name,
                     language = src.language,
                     baseUrl = src.baseUrl,
+                    mirrors = src.mirrors.joinToString("\n").takeIf { it.isNotEmpty() },
+                    message = src.message,
                 )
             }
         }
@@ -111,12 +119,22 @@ class RoomRepositoryStore(
         apkName = row.apkName,
         repositoryId = row.repositoryId,
         nsfw = row.nsfw,
+        description = row.description,
+        apkUrl = row.apkUrl,
+        iconUrl = row.iconUrl,
+        extensionLib = row.extensionLib,
+        contentWarning = app.taiyoshi.domain.extensions.ContentWarning.valueOf(
+            row.contentWarning ?: "UNSPECIFIED",
+        ),
+        signingKeyFingerprint = row.signingKeyFingerprint,
         sources = sources.map { s ->
             ExtensionSource(
                 id = s.sourceId,
                 name = s.name,
                 language = s.language,
                 baseUrl = s.baseUrl,
+                mirrors = s.mirrors?.split('\n')?.filter { it.isNotBlank() }.orEmpty(),
+                message = s.message,
             )
         },
     )
@@ -134,6 +152,8 @@ class RoomRepositoryStore(
         lastGoodSyncAt = entity.lastGoodSyncAt,
         lastAttemptAt = entity.lastAttemptAt,
         lastError = entity.lastError,
+        lastIndexFormat = entity.lastIndexFormat,
+        signingKeyFingerprint = entity.signingKeyFingerprint,
     )
 
     private fun toEntity(repository: Repository): RepositoryEntity = RepositoryEntity(
@@ -146,5 +166,7 @@ class RoomRepositoryStore(
         lastGoodSyncAt = repository.lastGoodSyncAt,
         lastAttemptAt = repository.lastAttemptAt,
         lastError = repository.lastError,
+        lastIndexFormat = repository.lastIndexFormat,
+        signingKeyFingerprint = repository.signingKeyFingerprint,
     )
 }

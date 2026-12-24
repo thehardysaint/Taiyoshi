@@ -2,28 +2,30 @@ package app.taiyoshi.data.fetch
 
 import app.taiyoshi.core.common.TaiyoshiResult
 import app.taiyoshi.core.network.HttpTransport
-import app.taiyoshi.core.network.RepositoryUrls
 import app.taiyoshi.domain.repositories.FetchedIndex
 import app.taiyoshi.domain.repositories.IndexFetcher
 import app.taiyoshi.domain.repositories.RepositoryId
 
 /**
- * Fetches `<repoUrl>/index.min.json` through the HTTP transport.
- * The canonical ecosystem index lives at that path relative to the
- * repository base URL users paste into Taiyoshi.
+ * Fetches a repository document URL through the HTTP transport.
+ *
+ * The URL is used exactly as given: [app.taiyoshi.domain.repositories
+ * .RepositoryManager] expands base URLs into the canonical candidate
+ * list (`index.json`, `index.min.json`, `index.pb`, `repo.json`) and
+ * follows descriptor redirects, so this class must not append paths of
+ * its own.
  */
 class NetworkIndexFetcher(
     private val transport: HttpTransport,
 ) : IndexFetcher {
 
     override suspend fun fetch(url: String): TaiyoshiResult<FetchedIndex> {
-        val indexUrl = RepositoryUrls.indexUrl(url)
-        return when (val result = transport.getIndex(indexUrl)) {
+        return when (val result = transport.getIndex(url)) {
             is TaiyoshiResult.Error -> result
             is TaiyoshiResult.Success -> TaiyoshiResult.success(
                 FetchedIndex(
                     repositoryId = RepositoryId.fromUrl(url),
-                    url = indexUrl,
+                    url = url,
                     body = result.value,
                     fetchedAt = System.currentTimeMillis(),
                 ),

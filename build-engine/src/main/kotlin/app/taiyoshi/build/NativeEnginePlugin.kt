@@ -9,7 +9,8 @@ import org.gradle.api.tasks.Exec
  * Convention plugin that cross-compiles the Rust engine before assembly
  * and exposes its outputs as `jniLibs`.
  *
- * - `scripts/compile-native.sh` produces `build/native-libs/<abi>/*.so`.
+ * - `scripts/compile-native.sh` produces
+ *   `build/native-libs/<abi>/libtaiyoshi-engine.so`.
  * - The app module points `sourceSets.main.jniLibs` at that directory
  *   (declared in app/build.gradle.kts).
  * - `-Ptaiyoshi.skipNative=true` (or `taiyoshi.skipNative=true` in

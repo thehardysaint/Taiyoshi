@@ -1,6 +1,8 @@
 package app.taiyoshi.feature.explore
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -281,53 +283,50 @@ private fun DetailsDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                androidx.compose.foundation.rememberScrollState().let { scroll ->
-                    androidx.compose.foundation.verticalScroll(scroll) {
-                        DetailLine("Package", ext.packageName)
-                        DetailLine("Version", "${ext.versionName} (${ext.versionCode})")
-                        DetailLine("Language", ext.language)
-                        DetailLine("Repository", repositoryName ?: ext.repositoryId)
-                        ext.description?.let { DetailLine("Description", it) }
-                        ext.extensionLib?.let { DetailLine("Extension lib", it) }
-                        ext.contentWarning?.name?.takeIf { it != "UNSPECIFIED" }
-                            ?.let { DetailLine("Content", it) }
-                        ext.signingKeyFingerprint?.let {
-                            DetailLine("Repo signing key", it.take(24) + "…")
-                        }
-                        DetailLine("Download", ext.apkUrl ?: ext.apkName)
-                        DetailLine(
-                            "Sources",
-                            ext.sources.joinToString("\n") { src ->
-                                "${src.name} (${src.language})" +
-                                    (src.mirrors.size > 1 ? " +${src.mirrors.size - 1} mirrors" : "")
-                            }.ifBlank { "—" },
-                        )
-                        DetailLine(
-                            "Compatibility",
-                            buildString {
-                                append(activeReaderLabel?.let { "for $it: " } ?: "no reader selected: ")
-                                append(
-                                    when (item.verdict) {
-                                        CompatibilityVerdict.COMPATIBLE -> "compatible"
-                                        CompatibilityVerdict.INCOMPATIBLE -> "incompatible"
-                                        CompatibilityVerdict.PARTIALLY_COMPATIBLE -> "partially compatible"
-                                        CompatibilityVerdict.UNSUPPORTED -> "unsupported"
-                                        CompatibilityVerdict.UNKNOWN, null -> "unknown"
-                                    },
-                                )
-                                item.confidence?.let { append(" (${it.name.lowercase()})") }
+                DetailLine("Package", ext.packageName)
+                DetailLine("Version", "${ext.versionName} (${ext.versionCode})")
+                DetailLine("Language", ext.language)
+                DetailLine("Repository", repositoryName ?: ext.repositoryId)
+                ext.description?.let { DetailLine("Description", it) }
+                ext.extensionLib?.let { DetailLine("Extension lib", it) }
+                ext.contentWarning?.name?.takeIf { it != "UNSPECIFIED" }
+                    ?.let { DetailLine("Content", it) }
+                ext.signingKeyFingerprint?.let {
+                    DetailLine("Repo signing key", it.take(24) + "…")
+                }
+                DetailLine("Download", ext.apkUrl ?: ext.apkName)
+                DetailLine(
+                    "Sources",
+                    ext.sources.joinToString("\n") { src ->
+                        "${src.name} (${src.language})" +
+                            (src.mirrors.size > 1 ? " +${src.mirrors.size - 1} mirrors" : "")
+                    }.ifBlank { "—" },
+                )
+                DetailLine(
+                    "Compatibility",
+                    buildString {
+                        append(activeReaderLabel?.let { "for $it: " } ?: "no reader selected: ")
+                        append(
+                            when (item.verdict) {
+                                CompatibilityVerdict.COMPATIBLE -> "compatible"
+                                CompatibilityVerdict.INCOMPATIBLE -> "incompatible"
+                                CompatibilityVerdict.PARTIALLY_COMPATIBLE -> "partially compatible"
+                                CompatibilityVerdict.UNSUPPORTED -> "unsupported"
+                                CompatibilityVerdict.UNKNOWN, null -> "unknown"
                             },
                         )
-                        if (item.entry.hasDuplicate) {
-                            DetailLine(
-                                "Duplicates",
-                                "Also provided by: " +
-                                    item.entry.duplicateRepositoryIds.joinToString(),
-                            )
-                        }
-                    }
+                        item.confidence?.let { append(" (${it.name.lowercase()})") }
+                    },
+                )
+                if (item.entry.hasDuplicate) {
+                    DetailLine(
+                        "Duplicates",
+                        "Also provided by: " +
+                            item.entry.duplicateRepositoryIds.joinToString(),
+                    )
                 }
             }
         },

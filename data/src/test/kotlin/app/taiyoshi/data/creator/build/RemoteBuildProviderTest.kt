@@ -141,8 +141,8 @@ class RemoteBuildProviderTest {
         )
         try {
             val result = provider.download("b-1", target)
-            assertTrue(result is TaiyoshiResult.Error, "non-zip artifact must be rejected")
-            assertFalse(target.exists(), "rejected artifact must be deleted")
+            assertTrue("non-zip artifact must be rejected", result is TaiyoshiResult.Error)
+            assertFalse("rejected artifact must be deleted", target.exists())
         } finally {
             target.delete()
         }
@@ -164,7 +164,7 @@ class RemoteBuildProviderTest {
         )
         try {
             val result = provider.download("b-1", target)
-            assertTrue(result is TaiyoshiResult.Success, "zip artifact must pass")
+            assertTrue("zip artifact must pass", result is TaiyoshiResult.Success)
             assertTrue(target.length() >= 4)
         } finally {
             target.delete()

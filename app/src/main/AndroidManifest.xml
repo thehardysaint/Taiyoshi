@@ -7,6 +7,10 @@
     <!-- Required to hand a downloaded extension APK to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Update-check notifications (requested at runtime on API 33+;
+         notifications are skipped when not granted). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Package visibility: Taiyoshi declares ONLY targeted <queries>
          entries for the known reader forks (and their common build
          suffixes). QUERY_ALL_PACKAGES is deliberately NOT requested —

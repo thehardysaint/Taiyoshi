@@ -1,7 +1,5 @@
 package app.taiyoshi.feature.installed
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,36 +32,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.taiyoshi.core.designsystem.component.EmptyState
 import app.taiyoshi.core.designsystem.component.ErrorState
 import app.taiyoshi.core.designsystem.component.StatusChip
+import app.taiyoshi.domain.updates.DownloadState
 import app.taiyoshi.domain.updates.UpdateStatus
 
 @Composable
-fun InstalledScreen(viewModel: InstalledViewModel) {
+fun InstalledScreen(
+    viewModel: InstalledViewModel,
+    onOpenUpdateCenter: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
-    val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-
-    // Hand a staged APK to the system installer — user confirmation on
-    // the system side is mandatory; Taiyoshi never installs silently.
-    LaunchedEffect(state.installRequest) {
-        val request = state.installRequest ?: return@LaunchedEffect
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(request.contentUri), "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            snackbar.showSnackbar("Cannot open installer: ${e.message}")
-        }
-        viewModel.consumeInstallRequest()
-    }
 
     LaunchedEffect(state.installError) {
         state.installError?.let {
@@ -76,7 +59,11 @@ fun InstalledScreen(viewModel: InstalledViewModel) {
         state.checkMessage?.let { snackbar.showSnackbar(it) }
     }
 
-    ScaffoldLike(snackbar) {
+    ScaffoldLike(
+        snackbar = snackbar,
+        hasUpdates = state.availableCount > 0 || state.hasQueuedUpdates,
+        onOpenUpdateCenter = onOpenUpdateCenter,
+    ) {
         when {
             state.isLoading && state.entries.isEmpty() && state.error == null ->
                 Column(
@@ -116,6 +103,8 @@ fun InstalledScreen(viewModel: InstalledViewModel) {
 @Composable
 private fun ScaffoldLike(
     snackbar: SnackbarHostState,
+    hasUpdates: Boolean,
+    onOpenUpdateCenter: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -127,6 +116,9 @@ private fun ScaffoldLike(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Installed extensions", style = MaterialTheme.typography.titleLarge)
+            if (hasUpdates) {
+                TextButton(onClick = onOpenUpdateCenter) { Text("Update Center") }
+            }
         }
         content()
         SnackbarHost(hostState = snackbar, modifier = Modifier.padding(8.dp))
@@ -268,21 +260,36 @@ private fun InstalledRow(entry: InstalledEntry, viewModel: InstalledViewModel) {
                         (entry.candidate?.available?.let { " → v${it.versionName}" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                when (entry.status) {
-                    UpdateStatus.UPDATE_AVAILABLE -> Button(
+                when {
+                    entry.downloadState == DownloadState.DOWNLOADING ||
+                        entry.downloadState == DownloadState.QUEUED ||
+                        entry.downloadState == DownloadState.PAUSED -> Text(
+                        text = when (entry.downloadState) {
+                            DownloadState.PAUSED -> "Download paused — resume in Update Center"
+                            else -> "Downloading… (Update Center)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    entry.downloadState == DownloadState.COMPLETED -> Text(
+                        text = "Downloaded — install in Update Center",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    entry.status == UpdateStatus.UPDATE_AVAILABLE -> Button(
                         onClick = { viewModel.install(entry) },
                         enabled = viewModel.state.value.installingPackage == null,
                     ) {
                         Text("Update")
                     }
-                    UpdateStatus.UPDATE_BLOCKED -> Text(
+                    entry.status == UpdateStatus.UPDATE_BLOCKED -> Text(
                         text = entry.blockedReasons.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    UpdateStatus.NOT_IN_INDEX -> Text(
+                    entry.status == UpdateStatus.NOT_IN_INDEX -> Text(
                         text = "Not in any index",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

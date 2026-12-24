@@ -40,6 +40,7 @@ fun HomeScreen(
     onOpenRepositories: () -> Unit,
     onOpenExplore: () -> Unit,
     onOpenInstalled: () -> Unit,
+    onOpenUpdateCenter: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
 
@@ -60,6 +61,7 @@ fun HomeScreen(
             onOpenRepositories = onOpenRepositories,
             onOpenExplore = onOpenExplore,
             onOpenInstalled = onOpenInstalled,
+            onOpenUpdateCenter = onOpenUpdateCenter,
         )
     }
 }
@@ -88,6 +90,7 @@ private fun HomeContent(
     onOpenRepositories: () -> Unit,
     onOpenExplore: () -> Unit,
     onOpenInstalled: () -> Unit,
+    onOpenUpdateCenter: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -170,7 +173,7 @@ private fun HomeContent(
                 modifier = Modifier.weight(1f),
                 icon = { Icon(Icons.Outlined.SystemUpdateAlt, contentDescription = null) },
                 label = "Updates",
-                onClick = onOpenInstalled,
+                onClick = onOpenUpdateCenter,
             )
         }
 

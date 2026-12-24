@@ -29,6 +29,7 @@ kotlin {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
+    implementation(project(":data"))
     implementation(project(":domain:extensions"))
     implementation(project(":domain:repositories"))
     implementation(project(":domain:updates"))

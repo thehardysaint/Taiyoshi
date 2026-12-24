@@ -24,4 +24,5 @@ enum class Destination(
 /** Secondary routes reachable from the primary destinations. */
 object Routes {
     const val REPOSITORIES = "repositories"
+    const val UPDATE_CENTER = "update_center"
 }

@@ -75,6 +75,53 @@ fun SettingsScreen(
             onCheckedChange = viewModel::setBackgroundRefresh,
         )
 
+        // Milestone 3: automatic update checks + download policy
+        ToggleRow(
+            title = "Automatic update checks",
+            subtitle = "Check repositories in the background for new versions",
+            checked = state.autoUpdateChecks,
+            onCheckedChange = viewModel::setAutoUpdateChecks,
+        )
+        if (state.autoUpdateChecks) {
+            RadioRow(
+                title = "Check frequency",
+                options = listOf(6L to "Every 6 hours", 12L to "Every 12 hours", 24L to "Daily"),
+                selected = state.updateCheckIntervalHours,
+                onSelect = viewModel::setUpdateCheckIntervalHours,
+            )
+        }
+        ToggleRow(
+            title = "Update notifications",
+            subtitle = "Notify me when updates are found (never auto-installs)",
+            checked = state.updateNotifications,
+            onCheckedChange = viewModel::setUpdateNotifications,
+        )
+        ToggleRow(
+            title = "Automatic download",
+            subtitle = "Download eligible updates in the background — " +
+                "installation still requires your confirmation",
+            checked = state.autoDownloadUpdates,
+            onCheckedChange = viewModel::setAutoDownloadUpdates,
+        )
+        ToggleRow(
+            title = "Wi-Fi-only downloads",
+            subtitle = "Background downloads wait for unmetered networks " +
+                "(manual updates ignore this)",
+            checked = state.wifiOnlyDownloads,
+            onCheckedChange = viewModel::setWifiOnlyDownloads,
+        )
+        RadioRow(
+            title = "Download concurrency",
+            options = listOf(
+                1 to "1 at a time",
+                2 to "2 at a time (default)",
+                3 to "3 at a time",
+                4 to "4 at a time",
+            ),
+            selected = state.downloadConcurrency.toLong(),
+            onSelect = { viewModel.setDownloadConcurrency(it.toInt()) },
+        )
+
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
         // Repositories entry
@@ -148,6 +195,29 @@ fun SettingsScreen(
         )
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun <T> RadioRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        options.forEach { (value, label) ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelect(value) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected == value, onClick = { onSelect(value) })
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 

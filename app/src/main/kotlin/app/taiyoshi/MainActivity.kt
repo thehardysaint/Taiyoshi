@@ -13,6 +13,11 @@ import app.taiyoshi.navigation.TaiyoshiRoot
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** Optional navigation target (e.g. from the update-check notification). */
+        const val EXTRA_DESTINATION = "app.taiyoshi.DESTINATION"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -27,7 +32,11 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeModeRaw.toThemeMode(),
                 dynamicColor = dynamicColor,
             ) {
-                TaiyoshiRoot(container = container)
+                val initialDestination = intent?.getStringExtra(EXTRA_DESTINATION)
+            TaiyoshiRoot(
+                container = container,
+                initialUpdateCenter = initialDestination == "update_center",
+            )
             }
         }
     }

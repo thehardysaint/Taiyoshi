@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
  * happened — a download is never conflated with an installation.
  */
 enum class UpdateEventKind {
+    /** Accepted into the download queue. */
+    QUEUED,
     /** APK bytes finished transferring (not yet validated). */
     DOWNLOADED,
     /** Validation gate evaluated — see [UpdateHistoryEntry.detail]. */

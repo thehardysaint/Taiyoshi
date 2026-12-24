@@ -156,6 +156,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:explore"))
     implementation(project(":feature:installed"))
+    implementation(project(":feature:updates"))
     implementation(project(":feature:repositories"))
     implementation(project(":feature:creator"))
     implementation(project(":feature:settings"))

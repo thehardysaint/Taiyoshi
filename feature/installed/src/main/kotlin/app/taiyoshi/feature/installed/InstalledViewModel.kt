@@ -9,10 +9,13 @@ import app.taiyoshi.domain.extensions.InstalledExtension
 import app.taiyoshi.domain.extensions.InstalledExtensionDiscovery
 import app.taiyoshi.domain.extensions.InstalledReaderApp
 import app.taiyoshi.domain.repositories.RepositoryStore
+import app.taiyoshi.data.download.DownloadCoordinator
+import app.taiyoshi.domain.updates.DownloadState
+import app.taiyoshi.domain.updates.EnqueueResult
 import app.taiyoshi.domain.updates.UpdateCandidate
-import app.taiyoshi.domain.updates.UpdateInstaller
 import app.taiyoshi.domain.updates.UpdatePlanner
 import app.taiyoshi.domain.updates.UpdateStatus
+import app.taiyoshi.domain.updates.planInstall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +29,8 @@ data class InstalledEntry(
     val status: UpdateStatus,
     val candidate: UpdateCandidate? = null,
     val blockedReasons: List<String> = emptyList(),
-)
-
-/** Emitted when an update is staged and ready for the system installer. */
-data class InstallRequest(
-    val contentUri: String,
-    val label: String,
-    val sha256: String,
+    /** Non-null when an update download is in flight for this package. */
+    val downloadState: DownloadState? = null,
 )
 
 data class InstalledUiState(
@@ -47,15 +45,18 @@ data class InstalledUiState(
     val isChecking: Boolean = false,
     val checkMessage: String? = null,
     val installingPackage: String? = null,
-    val installRequest: InstallRequest? = null,
     val installError: String? = null,
+    /** True when any update is queued — install lives in Update Center. */
+    val hasQueuedUpdates: Boolean = false,
+    /** Number of planner-eligible updates (for the header action). */
+    val availableCount: Int = 0,
 )
 
 class InstalledViewModel(
     private val discovery: InstalledExtensionDiscovery,
     private val store: RepositoryStore,
     private val planner: UpdatePlanner,
-    private val installer: UpdateInstaller,
+    private val coordinator: DownloadCoordinator,
     private val manager: app.taiyoshi.domain.repositories.RepositoryManager,
     private val readerSelection: app.taiyoshi.domain.extensions.ReaderSelection,
 ) : ViewModel() {
@@ -68,6 +69,22 @@ class InstalledViewModel(
         viewModelScope.launch {
             readerSelection.observe().collect { pkg ->
                 _state.value = _state.value.copy(selectedReaderPackage = pkg)
+            }
+        }
+        viewModelScope.launch {
+            coordinator.observeQueue().collect { tasks ->
+                _state.value = _state.value.copy(
+                    hasQueuedUpdates = tasks.any {
+                        it.state != DownloadState.COMPLETED
+                    },
+                )
+                // Re-map entry download states against the live queue.
+                val byPkg = tasks.associateBy { it.packageName }
+                _state.value = _state.value.copy(
+                    entries = _state.value.entries.map { entry ->
+                        entry.copy(downloadState = byPkg[entry.extension.packageName]?.state)
+                    },
+                )
             }
         }
     }
@@ -88,6 +105,7 @@ class InstalledViewModel(
                 _state.value = _state.value.copy(
                     isLoading = false,
                     entries = entries,
+                    availableCount = entries.count { it.status == UpdateStatus.UPDATE_AVAILABLE },
                     readerApps = withContext(Dispatchers.IO) { discovery.discoverReaderApps() },
                     discoveryLimited = discovery.isDiscoveryLimited(),
                 )
@@ -107,6 +125,8 @@ class InstalledViewModel(
         val available = store.observeCachedExtensions().first()
             .associateBy { it.packageName }
 
+        val queueByPkg = coordinator.observeQueue().value
+            .associateBy { it.packageName }
         return installed.map { ext ->
             val avail = available[ext.packageName]
             if (avail == null) {
@@ -122,6 +142,7 @@ class InstalledViewModel(
                         status = candidate.status,
                         candidate = candidate,
                         blockedReasons = candidate.blockedReasons,
+                        downloadState = queueByPkg[ext.packageName]?.state,
                     )
                 }
             }
@@ -144,6 +165,7 @@ class InstalledViewModel(
                     "Repository refresh failed — showing last known data"
                 },
                 entries = entries,
+                availableCount = available,
             )
         }
     }
@@ -155,37 +177,38 @@ class InstalledViewModel(
         false
     }
 
+    /**
+     * Update = download enqueue only. Download, validation and
+     * installation are separate operations — installation itself is
+     * performed from the Update Center with explicit confirmation.
+     */
     fun install(entry: InstalledEntry) {
         val candidate = entry.candidate ?: return
         if (_state.value.installingPackage != null) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(
-                installingPackage = candidate.installed.packageName,
-                installError = null,
-            )
-            when (val outcome = installer.prepare(candidate)) {
-                is UpdateInstaller.Outcome.Failed -> {
-                    _state.value = _state.value.copy(
-                        installingPackage = null,
-                        installError = outcome.failure.message,
+        val plan = planInstall(candidate)
+        when (plan) {
+            is app.taiyoshi.domain.updates.InstallPlanResult.Rejected -> {
+                _state.value = _state.value.copy(installError = plan.reason)
+            }
+            is app.taiyoshi.domain.updates.InstallPlanResult.Ready -> {
+                viewModelScope.launch {
+                    _state.value = _state.value.copy(installingPackage = candidate.installed.packageName)
+                    val result = coordinator.enqueue(
+                        candidate.available.packageName,
+                        plan.url,
                     )
-                }
-                is UpdateInstaller.Outcome.ReadyToInstall -> {
                     _state.value = _state.value.copy(
                         installingPackage = null,
-                        installRequest = InstallRequest(
-                            contentUri = outcome.contentUri,
-                            label = candidate.available.name,
-                            sha256 = outcome.sha256,
-                        ),
+                        installError = when (result) {
+                            EnqueueResult.ADDED -> null
+                            EnqueueResult.DUPLICATE -> "Already downloading"
+                            EnqueueResult.ALREADY_COMPLETED -> "Already downloaded — install in Update Center"
+                            EnqueueResult.REJECTED -> "Queue rejected the request"
+                        },
                     )
                 }
             }
         }
-    }
-
-    fun consumeInstallRequest() {
-        _state.value = _state.value.copy(installRequest = null)
     }
 
     fun dismissInstallError() {
@@ -197,12 +220,12 @@ class InstalledViewModel(
             discovery: InstalledExtensionDiscovery,
             store: RepositoryStore,
             planner: UpdatePlanner,
-            installer: UpdateInstaller,
+            coordinator: DownloadCoordinator,
             manager: app.taiyoshi.domain.repositories.RepositoryManager,
             readerSelection: app.taiyoshi.domain.extensions.ReaderSelection,
         ) = viewModelFactory {
             initializer {
-                InstalledViewModel(discovery, store, planner, installer, manager, readerSelection)
+                InstalledViewModel(discovery, store, planner, coordinator, manager, readerSelection)
             }
         }
     }

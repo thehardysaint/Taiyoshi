@@ -124,13 +124,21 @@ interface DownloadQueueStore {
  */
 class DownloadQueue(
     private val store: DownloadQueueStore,
-    private val maxConcurrent: Int = DEFAULT_MAX_CONCURRENT,
+    maxConcurrent: Int = DEFAULT_MAX_CONCURRENT,
     private val retryPolicy: RetryPolicy = RetryPolicy(),
     private val clock: Clock = Clock.System,
 ) {
     init {
         require(maxConcurrent >= 1) { "maxConcurrent must be >= 1" }
     }
+
+    /** Live concurrency limit — updated when the user changes settings. */
+    @Volatile
+    var maxConcurrent: Int = maxConcurrent
+        set(value) {
+            require(value >= 1) { "maxConcurrent must be >= 1" }
+            field = value
+        }
 
     private val lock = Any()
     private val tasks = LinkedHashMap<String, DownloadTask>()

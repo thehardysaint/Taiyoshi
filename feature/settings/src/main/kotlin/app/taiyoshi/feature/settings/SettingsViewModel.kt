@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.taiyoshi.core.preferences.UserPreferences
 import app.taiyoshi.core.security.NativeEngine
 import app.taiyoshi.domain.repositories.BackgroundRefreshScheduler
+import app.taiyoshi.domain.updates.UpdateCheckScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,13 @@ data class SettingsUiState(
     val checkUpdatesOnStart: Boolean = true,
     val refreshReposOnStart: Boolean = true,
     val backgroundRefresh: Boolean = true,
+    // Milestone 3: updater
+    val autoUpdateChecks: Boolean = true,
+    val updateCheckIntervalHours: Long = 12L,
+    val wifiOnlyDownloads: Boolean = false,
+    val downloadConcurrency: Int = 2,
+    val updateNotifications: Boolean = true,
+    val autoDownloadUpdates: Boolean = false,
     val nativeEngineAvailable: Boolean = false,
     val nativeEngineVersion: String = "…",
 )
@@ -26,6 +34,7 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val preferences: UserPreferences,
     private val scheduler: BackgroundRefreshScheduler,
+    private val updateCheckScheduler: UpdateCheckScheduler,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -55,6 +64,36 @@ class SettingsViewModel(
         viewModelScope.launch {
             preferences.backgroundRefreshEnabled.collect { value ->
                 _state.update { it.copy(backgroundRefresh = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.autoUpdateChecks.collect { value ->
+                _state.update { it.copy(autoUpdateChecks = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.updateCheckIntervalHours.collect { value ->
+                _state.update { it.copy(updateCheckIntervalHours = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.wifiOnlyDownloads.collect { value ->
+                _state.update { it.copy(wifiOnlyDownloads = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.downloadConcurrency.collect { value ->
+                _state.update { it.copy(downloadConcurrency = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.updateNotifications.collect { value ->
+                _state.update { it.copy(updateNotifications = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.autoDownloadUpdates.collect { value ->
+                _state.update { it.copy(autoDownloadUpdates = value) }
             }
         }
         _state.update {
@@ -88,12 +127,46 @@ class SettingsViewModel(
         }
     }
 
+    fun setAutoUpdateChecks(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setAutoUpdateChecks(enabled)
+            if (enabled) updateCheckScheduler.schedule(_state.value.updateCheckIntervalHours)
+            else updateCheckScheduler.cancel()
+        }
+    }
+
+    fun setUpdateCheckIntervalHours(hours: Long) {
+        viewModelScope.launch {
+            preferences.setUpdateCheckIntervalHours(hours)
+            if (_state.value.autoUpdateChecks) updateCheckScheduler.schedule(hours)
+        }
+    }
+
+    fun setWifiOnlyDownloads(enabled: Boolean) {
+        viewModelScope.launch { preferences.setWifiOnlyDownloads(enabled) }
+    }
+
+    fun setDownloadConcurrency(value: Int) {
+        viewModelScope.launch { preferences.setDownloadConcurrency(value) }
+    }
+
+    fun setUpdateNotifications(enabled: Boolean) {
+        viewModelScope.launch { preferences.setUpdateNotifications(enabled) }
+    }
+
+    fun setAutoDownloadUpdates(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAutoDownloadUpdates(enabled) }
+    }
+
     companion object {
         fun factory(
             preferences: UserPreferences,
             scheduler: BackgroundRefreshScheduler,
+            updateCheckScheduler: UpdateCheckScheduler,
         ) = viewModelFactory {
-            initializer { SettingsViewModel(preferences, scheduler) }
+            initializer {
+                SettingsViewModel(preferences, scheduler, updateCheckScheduler)
+            }
         }
     }
 }

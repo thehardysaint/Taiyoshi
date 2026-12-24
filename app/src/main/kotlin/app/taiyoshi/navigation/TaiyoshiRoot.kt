@@ -15,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
 import app.taiyoshi.di.AppContainer
 import app.taiyoshi.feature.creator.CreatorScreen
 import app.taiyoshi.feature.creator.CreatorViewModel
@@ -28,16 +29,28 @@ import app.taiyoshi.feature.repositories.RepositoriesScreen
 import app.taiyoshi.feature.repositories.RepositoriesViewModel
 import app.taiyoshi.feature.settings.SettingsScreen
 import app.taiyoshi.feature.settings.SettingsViewModel
+import app.taiyoshi.feature.updates.UpdateCenterScreen
+import app.taiyoshi.feature.updates.UpdateCenterViewModel
 
 /**
  * App shell: bottom navigation across the five primary destinations,
  * plus the secondary Repositories route.
  */
 @Composable
-fun TaiyoshiRoot(container: AppContainer) {
+fun TaiyoshiRoot(
+    container: AppContainer,
+    initialUpdateCenter: Boolean = false,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    // Notification deep-link: open the Update Center on first composition.
+    if (initialUpdateCenter) {
+        LaunchedEffect(Unit) {
+            navController.navigate(Routes.UPDATE_CENTER)
+        }
+    }
     val primaryRoutes = Destination.entries.map { it.route }
     val showBottomBar = currentRoute == null || currentRoute in primaryRoutes ||
         currentRoute == Routes.REPOSITORIES
@@ -85,6 +98,7 @@ fun TaiyoshiRoot(container: AppContainer) {
                     onOpenRepositories = { navController.navigate(Routes.REPOSITORIES) },
                     onOpenExplore = { navController.navigate(Destination.EXPLORE.route) },
                     onOpenInstalled = { navController.navigate(Destination.INSTALLED.route) },
+                    onOpenUpdateCenter = { navController.navigate(Routes.UPDATE_CENTER) },
                 )
             }
 
@@ -106,12 +120,15 @@ fun TaiyoshiRoot(container: AppContainer) {
                         discovery = container.discovery,
                         store = container.repositoryStore,
                         planner = container.updatePlanner,
-                        installer = container.installer,
+                        coordinator = container.downloadCoordinator,
                         manager = container.repositoryManager,
                         readerSelection = container.readerSelection,
                     ),
                 )
-                InstalledScreen(viewModel = vm)
+                InstalledScreen(
+                    viewModel = vm,
+                    onOpenUpdateCenter = { navController.navigate(Routes.UPDATE_CENTER) },
+                )
             }
 
             composable(Destination.CREATOR.route) {
@@ -126,11 +143,32 @@ fun TaiyoshiRoot(container: AppContainer) {
                     factory = SettingsViewModel.factory(
                         preferences = container.preferences,
                         scheduler = container.backgroundScheduler,
+                        updateCheckScheduler = container.updateCheckScheduler,
                     ),
                 )
                 SettingsScreen(
                     viewModel = vm,
                     onOpenRepositories = { navController.navigate(Routes.REPOSITORIES) },
+                )
+            }
+
+            composable(Routes.UPDATE_CENTER) {
+                val vm: UpdateCenterViewModel = viewModel(
+                    factory = UpdateCenterViewModel.factory(
+                        store = container.repositoryStore,
+                        discovery = container.discovery,
+                        planner = container.updatePlanner,
+                        registry = container.compatibilityRegistry,
+                        readerSelection = container.readerSelection,
+                        queue = container.downloadQueue,
+                        coordinator = container.downloadCoordinator,
+                        pipeline = container.updatePipeline,
+                        history = container.updateHistoryStore,
+                    ),
+                )
+                UpdateCenterScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
                 )
             }
 

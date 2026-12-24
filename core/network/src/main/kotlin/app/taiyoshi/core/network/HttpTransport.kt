@@ -37,16 +37,31 @@ class HttpTransport(
     /**
      * Downloads [url] to [target]. When [expectedSha256] is given, the
      * file is deleted and a security failure reported on mismatch.
+     *
+     * With [resume] = true an existing `<target>.part` is continued via
+     * an HTTP `Range` request when the server supports it ([ResumePlan]
+     * decides); otherwise the transfer restarts from zero. The final
+     * artifact is only ever produced by an atomic rename.
      */
     suspend fun downloadTo(
         url: String,
         target: File,
         expectedSha256: String? = null,
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        resume: Boolean = false,
     ): TaiyoshiResult<File> = withContext(Dispatchers.IO) {
         val temp = File(target.parentFile, target.name + ".part")
         try {
-            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+            var existing = if (resume && temp.isFile) temp.length() else 0L
+            if (existing > maxApkBytes) {
+                // Stale oversized partial — never trusted.
+                temp.delete()
+                existing = 0L
+            }
+
+            val builder = Request.Builder().url(url).header("User-Agent", USER_AGENT)
+            if (existing > 0) builder.header("Range", "bytes=$existing-")
+            val request = builder.build()
             val call = client.newCall(request)
             // Cancel the OkHttp call if the coroutine is cancelled so
             // the blocking execute() below cannot outlive the caller.
@@ -63,6 +78,17 @@ class HttpTransport(
                 )
             }
             response.use {
+                if (response.code == 416 && existing > 0) {
+                    // Stale offset: drop the partial and let the caller retry fresh.
+                    temp.delete()
+                    return@withContext TaiyoshiResult.failure(
+                        TaiyoshiFailure.Network(
+                            "Resume offset rejected by server",
+                            statusCode = 416,
+                            url = url,
+                        ),
+                    )
+                }
                 if (!response.isSuccessful) {
                     return@withContext TaiyoshiResult.failure(
                         TaiyoshiFailure.Network(
@@ -75,17 +101,53 @@ class HttpTransport(
                 val body = response.body ?: return@withContext TaiyoshiResult.failure(
                     TaiyoshiFailure.Network("Empty response body", url = url),
                 )
+
+                // Interpret the resume decision against the real status.
+                val append: Boolean = when (ResumePlan.decide(existing, response.code)) {
+                    ResumePlan.Action.APPEND -> {
+                        val matches = ResumePlan.contentRangeMatches(
+                            response.header("Content-Range"),
+                            existing,
+                        )
+                        if (!matches) {
+                            // Wrong offset — restart rather than corrupt.
+                            existing = 0L
+                            false
+                        } else {
+                            true
+                        }
+                    }
+                    ResumePlan.Action.START_FRESH, ResumePlan.Action.RESET_OFFSET -> {
+                        existing = 0L
+                        false
+                    }
+                }
+
                 val declared = body.contentLength()
-                if (declared > maxApkBytes) {
+                val total = when {
+                    declared < 0L -> -1L
+                    append -> existing + declared
+                    else -> declared
+                }
+                if (total > maxApkBytes) {
+                    temp.delete()
                     return@withContext TaiyoshiResult.failure(
-                        TaiyoshiFailure.Validation("APK too large ($declared bytes)"),
+                        TaiyoshiFailure.Validation("APK too large ($total bytes)"),
                     )
                 }
 
                 temp.parentFile?.mkdirs()
-                var read = 0L
+                var read = existing
                 body.byteStream().use { input ->
-                    temp.outputStream().buffered().use { output ->
+                    // Open ONLY the correct stream: opening in truncate
+                    // mode while intending to append would destroy the
+                    // partial file before the first byte is written.
+                    val fileStream = if (append) {
+                        java.io.FileOutputStream(temp, true)
+                    } else {
+                        java.io.FileOutputStream(temp) // truncates stale partial
+                    }
+                    fileStream.buffered().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             currentCoroutineContext().ensureActive()
@@ -99,7 +161,7 @@ class HttpTransport(
                                 )
                             }
                             output.write(buffer, 0, n)
-                            onProgress(read, declared)
+                            onProgress(read, total)
                         }
                     }
                 }

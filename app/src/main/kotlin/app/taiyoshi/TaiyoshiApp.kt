@@ -43,10 +43,10 @@ class TaiyoshiApp : Application() {
             context = this,
             logger = AndroidLogger(),
             backgroundScheduler = WorkManagerRefreshScheduler(this),
+            applicationScope = applicationScope,
         )
 
-        // Startup housekeeping: clear staged APKs, honor background setting.
-        container.installer.clearStaged()
+        // Startup housekeeping: honor background + updater settings.
         applicationScope.launch {
             val backgroundEnabled = container.preferences.backgroundRefreshEnabled.first()
             if (backgroundEnabled) {
@@ -54,6 +54,46 @@ class TaiyoshiApp : Application() {
             } else {
                 container.backgroundScheduler.cancel()
             }
+
+            // Mirror updater settings for the download pump + workers.
+            container.preferences.wifiOnlyDownloads.collect {
+                container.updaterSettings.wifiOnlyDownloads = it
+            }
+        }
+        applicationScope.launch {
+            container.preferences.downloadConcurrency.collect {
+                container.updaterSettings.downloadConcurrency = it
+                container.downloadQueue.maxConcurrent = it
+            }
+        }
+        applicationScope.launch {
+            container.preferences.autoDownloadUpdates.collect {
+                container.updaterSettings.autoDownload = it
+            }
+        }
+        applicationScope.launch {
+            container.preferences.updateNotifications.collect {
+                container.updaterSettings.updateNotifications = it
+            }
+        }
+        applicationScope.launch {
+            container.preferences.autoUpdateChecks.collect {
+                container.updaterSettings.autoUpdateChecks = it
+            }
+        }
+        applicationScope.launch {
+            container.preferences.updateCheckIntervalHours.collect { hours ->
+                container.updaterSettings.checkIntervalHours = hours
+                if (container.updaterSettings.autoUpdateChecks) {
+                    container.updateCheckScheduler.schedule(hours)
+                }
+            }
+        }
+
+        // Start the download pump and recover any interrupted queue.
+        applicationScope.launch {
+            container.downloadQueue.load()
+            container.downloadCoordinator.start()
         }
     }
 

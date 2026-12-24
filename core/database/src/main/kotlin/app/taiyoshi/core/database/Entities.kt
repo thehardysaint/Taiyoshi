@@ -81,6 +81,78 @@ data class CachedSourceEntity(
     val message: String? = null,
 )
 
+/**
+ * One row per package in the persistent download queue. Mirrors
+ * domain [DownloadTask]; state transitions are owned by the domain
+ * queue and persisted as full snapshots.
+ */
+@Entity(tableName = "download_queue")
+data class DownloadQueueEntity(
+    @PrimaryKey val packageName: String,
+    val url: String,
+    /** domain DownloadState.name */
+    val state: String,
+    val bytesDownloaded: Long,
+    val totalBytes: Long,
+    val attempts: Int,
+    val nextAttemptAt: Long,
+    val lastError: String?,
+    val updatedAt: Long,
+)
+
+/**
+ * Auditable update lifecycle history — appended on every transition
+ * (downloaded / validated / install requested / installed / failed /
+ * cancelled). Downloads are never conflated with installations.
+ */
+@Entity(
+    tableName = "update_history",
+    indices = [Index("at"), Index("packageName")],
+)
+data class UpdateHistoryEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val packageName: String,
+    /** domain UpdateEventKind.name */
+    val kind: String,
+    val detail: String,
+    val at: Long,
+)
+
+@Dao
+interface DownloadQueueDao {
+    @Query("SELECT * FROM download_queue")
+    suspend fun getAll(): List<DownloadQueueEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(tasks: List<DownloadQueueEntity>)
+
+    @Query("DELETE FROM download_queue")
+    suspend fun deleteAll()
+
+    /** Transactional full-snapshot replace (queue writes are atomic). */
+    @Transaction
+    suspend fun replaceAll(tasks: List<DownloadQueueEntity>) {
+        deleteAll()
+        upsertAll(tasks)
+    }
+}
+
+@Dao
+interface UpdateHistoryDao {
+    @Insert
+    suspend fun insert(entry: UpdateHistoryEntity): Long
+
+    @Query("SELECT * FROM update_history ORDER BY at DESC, id DESC LIMIT :limit")
+    fun observe(limit: Int): Flow<List<UpdateHistoryEntity>>
+
+    @Query("SELECT * FROM update_history WHERE packageName = :pkg ORDER BY at DESC, id DESC LIMIT 1")
+    suspend fun latestFor(pkg: String): UpdateHistoryEntity?
+
+    @Query("DELETE FROM update_history")
+    suspend fun clear()
+}
+
 @Dao
 interface RepositoryDao {
     @Query("SELECT * FROM repositories ORDER BY name COLLATE NOCASE")

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -127,7 +126,7 @@ fun ExploreScreen(viewModel: ExploreViewModel) {
                     "will appear here for browsing and search.",
             )
 
-            state.results.isEmpty() -> EmptyState(
+            state.items.isEmpty() -> EmptyState(
                 icon = Icons.Outlined.Search,
                 title = "No matches",
                 description = "Nothing in the cached catalog matches your filters.",

@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":domain:repositories"))
     implementation(project(":domain:updates"))
 
+    implementation(libs.androidx.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.core)

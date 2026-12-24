@@ -89,8 +89,28 @@ icon, gradle-wrapper.properties→8.9, ci.yml JUNIT_JAR export.
   named-arg Security(url=)→subject (real bug, fixed), suspend-in-lambda errors were missing-cp artifacts.
 - Do not re-run smoke expecting zero errors — remaining 2k errors are all unresolved androidx/android/okhttp refs by design.
 
+# Audit CI evidence (branch arena/3f104c97-taiyoshi)
+- Run chain: 51556026251 → 51558290269 → 51558833298 → 51559375981 → 51559919921 → 51560704477 →
+  51561345123 → 51562248653 → 51562973536 → 51563643644 → 51564488586 → 51565373052 → 51566569847 →
+  51567492122 → 51568324342 → 51569312686 → 51570159613 → 51570979046 → 51572229278 → **51573239975 (6/6 GREEN)**.
+- Green run 51573239975 steps: android-build = native engine 4 ABIs → verify JNI symbols → Gradle unit
+  tests → build debug APKs (ABI splits) → verify five debug APKs + ABI coverage; structural-release-check =
+  throwaway key → assembleRelease five APKs → verify artifacts + ABI coverage → inspect package identity →
+  same-cert signature check ×5 → upload structural-apks-NOT-for-release; plus JVM 107 tests, cargo 4 targets,
+  host JNI round-trip, build-scripts tests.
+- CI diagnosis recipe: `gh run watch <id>` (renders annotations), else check-runs annotations API; ci-run.sh
+  emits compact `e:`-line + FAILURE-block diagnosis (Gradle runs `-q --console=plain`).
+- Compile fixes en route (all real): M3 `inverseSurface`/`inverseOnSurface` (verified vs androidx
+  ColorScheme.kt), designsystem androidx.core dep, CachedSourceEntity @PrimaryKey, domain/repositories
+  coroutines dep, HttpTransport Job.invokeOnCompletion (invokeOnCancellation is CancellableContinuation-only),
+  ExploreViewModel rewrite (combine ≤5 flows + stateIn), UserPreferences setters as block bodies (expression
+  bodies leaked datastore Preferences type), app room-runtime dep, jniLibs srcDir → repo-root
+  build/native-libs (compile-native.sh output), Gradle cache in CI + structural `needs: android-build`
+  (parallel cold starts hit Maven Central HTTP 429).
+
 # Next Steps (for continuation)
-1. If user asks to push/PR: `git push -u origin arena/3f104c97-taiyoshi` (commit d154a64 ready); PR via gh.
-2. Monitor CI first run; fix any compile deltas (most likely candidates: BaseVariantOutputImpl import,
-   icon names, Material3 API details).
-3. Do not claim APK/device results until CI + device evidence exists.
+1. Dispatch release.yml WITHOUT secrets via gh → capture preflight hard-fail evidence (signing policy).
+2. Collect five-APK inspection evidence from green run artifacts (names/ABIs/signatures documented).
+3. Finalize §6 architecture checklist + write evidence-based audit report; recommend next milestone
+   (real repository provider + compatibility implementation) only after audit passes.
+4. Do not claim device/emulator results — none exist; ABI coverage proven by APK content inspection only.

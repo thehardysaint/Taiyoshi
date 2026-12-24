@@ -176,11 +176,12 @@ class ProjectFileStoreTest {
     @Test
     fun listSortsByUpdatedAtDescending() {
         val a = ok(store.create(draft(name = "A")))
-        Thread.sleep(5)
-        val b = ok(store.create(draft(name = "B")))
-        Thread.sleep(5)
+        Thread.sleep(25)
+        ok(store.create(draft(name = "B")))
+        Thread.sleep(25)
+        // The save touches A last — A must now sort first.
         ok(store.save(a.copy(name = "A touched")))
         val ids = store.list().map { it.id }
-        assertEquals(b.id, ids.first(), "most recently updated first")
+        assertEquals("most recently updated first", a.id, ids.first())
     }
 }

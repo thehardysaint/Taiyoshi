@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Readers treat this feature as the extension marker; removing it
+         makes the APK invisible to every tachiyomi-based reader. -->
+    <uses-feature
+        android:name="tachiyomi.extension"
+        android:required="true" />
+
+    <application
+        android:label="{{NAME_XML}}"
+        android:allowBackup="false"
+        android:hasCode="true">
+        <meta-data
+            android:name="tachiyomi.extension.class"
+            android:value="{{PACKAGE}}.VisualSourceFactory" />
+        <meta-data
+            android:name="tachiyomi.extension.factory"
+            android:value="{{PACKAGE}}.VisualSourceFactory" />
+        <meta-data
+            android:name="tachiyomix.name"
+            android:value="{{NAME_XML}}" />
+        <meta-data
+            android:name="tachiyomix.extensionLib"
+            android:value="{{LIB}}" />
+        <meta-data
+            android:name="tachiyomix.contentWarning"
+            android:value="SAFE" />
+    </application>
+</manifest>

@@ -1,0 +1,39 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "{{PACKAGE}}"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "{{PACKAGE}}"
+        minSdk = 21
+        targetSdk = 35
+        versionCode = {{VERSION_CODE}}
+        versionName = "{{VERSION_NAME}}"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            // Unsigned: the remote build provider (or you) must sign with a
+            // stable key before distribution. Unsigned extensions are
+            // rejected by readers by design.
+            isMinifyEnabled = false
+        }
+    }
+}
+
+dependencies {
+    // Extension API classes are provided by the reader at runtime —
+    // compileOnly so they are NEVER packaged into this APK.
+    compileOnly(project(":stub"))
+    implementation("org.jsoup:jsoup:1.24.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+}

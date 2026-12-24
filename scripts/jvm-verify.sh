@@ -75,8 +75,10 @@ MAIN_SOURCES="$OUT/main-sources.txt"
 TEST_SOURCES="$OUT/test-sources.txt"
 : > "$TEST_SOURCES"
 for m in "${MODULES[@]}"; do
-  [ -d "$m/src/main" ] && find "$m/src/main" -name '*.kt' >> "$MAIN_SOURCES"
-  [ -d "$m/src/test" ] && find "$m/src/test" -name '*.kt' >> "$TEST_SOURCES"
+  # Prune resources dirs: they hold generator templates + compile stubs
+  # that are data for tests, not sources of this build.
+  [ -d "$m/src/main" ] && find "$m/src/main" -path '*/resources' -prune -o -name '*.kt' -print >> "$MAIN_SOURCES"
+  [ -d "$m/src/test" ] && find "$m/src/test" -path '*/resources' -prune -o -name '*.kt' -print >> "$TEST_SOURCES"
 done
 
 echo "==> Compiling main sources ($(wc -l < "$MAIN_SOURCES") files)"
@@ -91,8 +93,11 @@ echo "==> Compiling test sources ($(wc -l < "$TEST_SOURCES") files)"
   @"$TEST_SOURCES" \
   -d "$OUT/test-classes"
 
-# --- Copy test resources -----------------------------------------------------
+# --- Copy resources (main: generator assets; test: fixtures + compile stubs) --
 for m in "${MODULES[@]}"; do
+  if [ -d "$m/src/main/resources" ]; then
+    cp -r "$m/src/main/resources/." "$OUT/classes/"
+  fi
   if [ -d "$m/src/test/resources" ]; then
     cp -r "$m/src/test/resources/." "$OUT/test-classes/"
   fi
@@ -115,3 +120,24 @@ STDLIB_JAR="$KOTLINC_HOME/lib/kotlin-stdlib.jar"
 
 java -cp "$OUT/classes:$OUT/test-classes:$STDLIB_JAR:$COROUTINES_JAR:$JUNIT_JAR" \
   org.junit.runner.JUnitCore $TEST_CLASSES
+
+# --- Generated-project compile check -----------------------------------------
+# Scaffold a sample extension with the generator, then type-check the
+# emitted Kotlin against API/okhttp/jsoup compile stubs. Proves the
+# generated tree is valid Kotlin without needing Gradle or network.
+echo "==> Generator compile check"
+SAMPLE_DIR="$OUT/sample-ext"
+java -cp "$OUT/classes:$OUT/test-classes:$STDLIB_JAR:$COROUTINES_JAR" \
+  app.taiyoshi.domain.creator.generate.GenerateSampleMainKt "$SAMPLE_DIR"
+
+SAMPLE_SOURCES="$OUT/sample-sources.txt"
+: > "$SAMPLE_SOURCES"
+find "$SAMPLE_DIR/app/src/main/kotlin" "$SAMPLE_DIR/stub/src/main/java" \
+  -name '*.kt' >> "$SAMPLE_SOURCES"
+find "$OUT/test-classes/testcompile" -name '*.kt' >> "$SAMPLE_SOURCES"
+
+"$KOTLINC" -nowarn -jvm-target 17 \
+  @"$SAMPLE_SOURCES" \
+  -d "$OUT/sample-classes"
+
+echo "==> Generated project type-check OK"

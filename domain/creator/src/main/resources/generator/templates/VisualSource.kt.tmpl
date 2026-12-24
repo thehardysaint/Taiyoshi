@@ -1,0 +1,297 @@
+package {{PACKAGE}}
+
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.SourceFactory
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import eu.kanade.tachiyomi.source.online.HttpSource
+import okhttp3.Request
+import okhttp3.Response
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.io.IOException
+import java.net.URLEncoder
+
+/**
+ * A single extraction rule. Generated from the Taiyoshi visual builder
+ * configuration; the mode codes are: 0=text, 1=html, 2=attribute, 3=url.
+ */
+data class Rule(
+    val selector: String,
+    val mode: Int,
+    val attr: String?,
+    val multiple: Boolean,
+    val optional: Boolean,
+    val maxResults: Int,
+)
+
+/**
+ * Visual-builder generated source. This file is a FIXED template: all
+ * site-specific values live in [VisualRules] (escaped data only), so no
+ * configuration string can ever become executable code here.
+ *
+ * Supported selector subset (documented, tested): tag, `*`, `#id`,
+ * `.class`, `[attr]` with `= ^= $= *= ~= |=`, combinators space `>`
+ * `+` `~`, comma groups, `:first-child`, `:last-child`, `:nth-child`.
+ * No XPath, no JavaScript.
+ */
+@Suppress("DEPRECATION", "unused")
+class VisualSource : HttpSource() {
+
+    override val name: String = VisualRules.NAME
+    override val lang: String = VisualRules.LANG
+    override val baseUrl: String = VisualRules.BASE_URL
+    override val supportsLatest: Boolean = VisualRules.HAS_LATEST
+
+    // ---------------------------------------------------------- requests
+
+    override fun popularMangaRequest(page: Int): Request {
+        val pattern = VisualRules.POPULAR_PATTERN
+            ?: throw UnsupportedOperationException("Popular listing is not configured")
+        return get(buildUrl(pattern, page, null))
+    }
+
+    override fun latestUpdatesRequest(page: Int): Request {
+        val pattern = VisualRules.LATEST_PATTERN
+            ?: throw UnsupportedOperationException("Latest listing is not configured")
+        return get(buildUrl(pattern, page, null))
+    }
+
+    override fun searchMangaRequest(page: Int, query: String, filters: FilterList): Request {
+        val pattern = VisualRules.SEARCH_PATTERN
+            ?: return get(baseUrl) // no search configured: parse() returns empty
+        return get(buildUrl(pattern, page, query))
+    }
+
+    override fun mangaDetailsRequest(manga: SManga): Request = get(resolve(manga.url))
+
+    override fun chapterListRequest(manga: SManga): Request = get(resolve(manga.url))
+
+    override fun pageListRequest(chapter: SChapter): Request = get(resolve(chapter.url))
+
+    override fun imageUrlRequest(page: Page): Request = get(page.url)
+
+    // ------------------------------------------------------------ parsing
+
+    override fun popularMangaParse(response: Response): MangasPage = parseListPage(response)
+
+    override fun latestUpdatesParse(response: Response): MangasPage = parseListPage(response)
+
+    override fun searchMangaParse(response: Response): MangasPage {
+        if (VisualRules.SEARCH_PATTERN == null) return MangasPage(emptyList(), false)
+        return parseListPage(response)
+    }
+
+    override fun mangaDetailsParse(response: Response): SManga {
+        val doc = parseDoc(response)
+        val scope: Element = VisualRules.DETAILS_SCOPE?.takeIf { it.isNotBlank() }?.let { sel ->
+            doc.selectFirst(sel) ?: doc
+        } ?: doc
+        val manga = SManga.create()
+        // The details request was built from the original manga URL, so
+        // the request URL round-trips it exactly (relative form kept).
+        manga.url = relativize(response.request.url.toString())
+        manga.title = values(scope, VisualRules.DETAILS_TITLE).firstOrNull()
+            ?: throw IOException("Details title selector matched nothing — check the rule")
+        manga.thumbnail_url = values(scope, VisualRules.DETAILS_COVER).firstOrNull()
+        manga.description = values(scope, VisualRules.DETAILS_DESCRIPTION).firstOrNull()
+        val genres = values(scope, VisualRules.DETAILS_GENRES)
+        if (genres.isNotEmpty()) manga.genre = genres.joinToString(", ")
+        manga.status = SManga.UNKNOWN
+        manga.initialized = true
+        return manga
+    }
+
+    override fun chapterListParse(response: Response): List<SChapter> {
+        val doc = parseDoc(response)
+        val entrySelector = VisualRules.CHAPTER_ENTRY ?: return emptyList()
+        return doc.select(entrySelector).mapNotNull { entry ->
+            val title = values(entry, VisualRules.CHAPTER_TITLE).firstOrNull()
+                ?: return@mapNotNull null
+            val url = values(entry, VisualRules.CHAPTER_URL).firstOrNull()
+                ?: return@mapNotNull null
+            val chapter = SChapter.create()
+            chapter.name = title
+            chapter.url = relativize(url)
+            chapter.chapter_number = NUMBER.find(title)?.value?.toFloatOrNull() ?: -1f
+            chapter.date_upload = 0
+            chapter
+        }
+    }
+
+    override fun pageListParse(response: Response): List<Page> {
+        val doc = parseDoc(response)
+        val rule = VisualRules.PAGE_IMAGE ?: return emptyList()
+        return values(doc, rule).mapIndexed { index, image ->
+            Page(index = index, url = image, imageUrl = image)
+        }
+    }
+
+    override fun imageUrlParse(response: Response): String = response.request.url.toString()
+
+    // ------------------------------------------------------ suspend API
+    // (extension lib 1.6+; on 1.4 readers these simply never get called)
+
+    override suspend fun getPopularManga(page: Int): MangasPage =
+        popularMangaParse(execute(popularMangaRequest(page)))
+
+    override suspend fun getLatestUpdates(page: Int): MangasPage =
+        latestUpdatesParse(execute(latestUpdatesRequest(page)))
+
+    override suspend fun getSearchManga(page: Int, query: String, filters: FilterList): MangasPage =
+        searchMangaParse(execute(searchMangaRequest(page, query, filters)))
+
+    override suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val updatedManga = if (fetchDetails) {
+            mangaDetailsParse(execute(mangaDetailsRequest(manga)))
+        } else {
+            manga
+        }
+        val updatedChapters = if (fetchChapters) {
+            chapterListParse(execute(chapterListRequest(manga)))
+        } else {
+            chapters
+        }
+        return SMangaUpdate(updatedManga, updatedChapters)
+    }
+
+    override suspend fun getPageList(chapter: SChapter): List<Page> =
+        pageListParse(execute(pageListRequest(chapter)))
+
+    // ---------------------------------------------------------- internals
+
+    private fun get(url: String): Request = Request.Builder().url(url).build()
+
+    private fun execute(request: Request): Response {
+        val response = client.newCall(request).execute()
+        if (!response.isSuccessful) {
+            response.close()
+            throw IOException("HTTP ${response.code} for ${request.url}")
+        }
+        return response
+    }
+
+    private fun parseDoc(response: Response): Document = response.use {
+        Jsoup.parse(it.body?.string() ?: "", baseUrl)
+    }
+
+    private fun parseListPage(response: Response): MangasPage {
+        val doc = parseDoc(response)
+        val entrySelector = VisualRules.LIST_ENTRY
+        if (entrySelector.isNullOrBlank()) return MangasPage(emptyList(), false)
+
+        val hasNext: Boolean = when (VisualRules.PAGINATION_MODE) {
+            1 -> {
+                val nextSelector = VisualRules.PAGINATION_NEXT
+                !nextSelector.isNullOrBlank() && doc.selectFirst(nextSelector) != null
+            }
+            else -> doc.select(entrySelector).isNotEmpty()
+        }
+
+        val entries = doc.select(entrySelector)
+        val manga = entries.mapNotNull { entry ->
+            val title = values(entry, VisualRules.LIST_TITLE).firstOrNull()
+                ?: return@mapNotNull null
+            val url = values(entry, VisualRules.LIST_URL).firstOrNull()
+                ?: return@mapNotNull null
+            val item = SManga.create()
+            item.title = title
+            item.url = relativize(url)
+            values(entry, VisualRules.LIST_COVER).firstOrNull()?.let {
+                item.thumbnail_url = it
+            }
+            item.initialized = false
+            item
+        }
+        return MangasPage(manga, hasNext && manga.isNotEmpty())
+    }
+
+    /**
+     * Applies one rule inside [scope]. Returns at most one value unless
+     * the rule is marked `multiple`.
+     */
+    private fun values(scope: Element, rule: Rule?): List<String> {
+        if (rule == null) return emptyList()
+        val matches = try {
+            scope.select(rule.selector)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val limit = if (rule.multiple) rule.maxResults else 1
+        val out = ArrayList<String>(minOf(matches.size, limit))
+        for (element in matches) {
+            if (out.size >= limit) break
+            val value = when (rule.mode) {
+                0 -> element.text()
+                1 -> element.html()
+                2 -> element.attr(rule.attr ?: "")
+                3 -> {
+                    val attr = rule.attr
+                        ?: if (element.hasAttr("href")) "href" else "src"
+                    element.absUrl(attr).ifEmpty { element.attr(attr) }
+                }
+                else -> ""
+            }
+            if (value.isNotEmpty()) out.add(value)
+        }
+        if (out.isEmpty() && !rule.optional) {
+            // Surface misconfiguration as a real failure the reader shows,
+            // instead of silently returning blank entries.
+            if (matches.isNotEmpty()) {
+                throw IOException(
+                    "Rule '${rule.selector}' matched ${matches.size} element(s) but extracted no value",
+                )
+            }
+            throw IOException("Selector '${rule.selector}' matched nothing")
+        }
+        return out
+    }
+
+    /** Expands {page}/{query} and resolves the pattern against baseUrl. */
+    private fun buildUrl(pattern: String, page: Int, query: String?): String {
+        var out = pattern
+        if (out.contains("{query}")) {
+            val q = query?.trim().orEmpty()
+            if (q.isEmpty()) throw IOException("Search called without a query")
+            out = out.replace("{query}", URLEncoder.encode(q, "UTF-8").replace("+", "%20"))
+        }
+        out = out.replace("{page}", page.toString())
+        return resolve(out)
+    }
+
+    /** Resolves relative references against baseUrl; absolute passes through. */
+    private fun resolve(raw: String): String = when {
+        raw.startsWith("http://") || raw.startsWith("https://") -> raw
+        raw.startsWith("//") -> baseUrl.substringBefore(':') + ":" + raw
+        raw.startsWith("/") -> baseUrl.trimEnd('/') + raw
+        else -> baseUrl.trimEnd('/') + "/" + raw
+    }
+
+    /** On-site absolute URLs are stored relative (classic convention). */
+    private fun relativize(raw: String): String {
+        if (raw.startsWith(baseUrl)) {
+            val stripped = raw.removePrefix(baseUrl)
+            return if (stripped.startsWith("/")) stripped else "/" + stripped
+        }
+        return raw
+    }
+
+    companion object {
+        private val NUMBER = Regex("""\d+(?:\.\d+)?""")
+    }
+}
+
+/** Factory declared in the extension manifest (`tachiyomi.extension.class`). */
+class VisualSourceFactory : SourceFactory {
+    override fun createSources(): List<Source> = listOf(VisualSource())
+}

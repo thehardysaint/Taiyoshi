@@ -56,6 +56,7 @@ data class CachedExtensionEntity(
     indices = [Index("repositoryId", "packageName")],
 )
 data class CachedSourceEntity(
+    @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val repositoryId: String,
     val packageName: String,

@@ -34,5 +34,8 @@ dependencies {
     api(libs.compose.material3)
     api(libs.compose.material.icons)
 
+    // WindowCompat (status/nav bar appearance) in the theme.
+    implementation(libs.androidx.core.ktx)
+
     debugImplementation(libs.compose.ui.tooling)
 }

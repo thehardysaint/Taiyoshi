@@ -16,9 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -90,12 +96,7 @@ fun SettingsScreen(
                 onSelect = viewModel::setUpdateCheckIntervalHours,
             )
         }
-        ToggleRow(
-            title = "Update notifications",
-            subtitle = "Notify me when updates are found (never auto-installs)",
-            checked = state.updateNotifications,
-            onCheckedChange = viewModel::setUpdateNotifications,
-        )
+        UpdateNotificationsRow(viewModel, state.updateNotifications)
         ToggleRow(
             title = "Automatic download",
             subtitle = "Download eligible updates in the background — " +
@@ -196,6 +197,37 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(32.dp))
     }
+}
+
+@Composable
+private fun UpdateNotificationsRow(
+    viewModel: SettingsViewModel,
+    enabled: Boolean,
+) {
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        // Regardless of the grant, persist the user's preference; the
+        // worker skips notifying when permission is missing.
+        viewModel.setUpdateNotifications(true)
+    }
+    ToggleRow(
+        title = "Update notifications",
+        subtitle = "Notify me when updates are found (never auto-installs)",
+        checked = enabled,
+        onCheckedChange = { want ->
+            val needsPrompt = want &&
+                Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            if (needsPrompt) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.setUpdateNotifications(want)
+            }
+        },
+    )
 }
 
 @Composable

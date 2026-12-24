@@ -124,7 +124,7 @@ class UpdateCenterViewModel(
             ) { repos, catalog, tasks, entries ->
                 Triple(repos to catalog, tasks, entries)
             }.collect { (pair, tasks, entries) ->
-                assemble(pair.first, pair.second, tasks, entries)
+                assemble(pair, tasks, entries)
             }
         }
     }

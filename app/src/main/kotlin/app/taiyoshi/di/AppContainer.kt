@@ -9,6 +9,9 @@ import app.taiyoshi.core.database.TaiyoshiDatabase
 import app.taiyoshi.core.network.HttpTransport
 import app.taiyoshi.core.preferences.UserPreferences
 import app.taiyoshi.data.creator.ProjectStore
+import app.taiyoshi.data.creator.build.ConfigurableBuildProvider
+import app.taiyoshi.data.creator.net.CloudflareBypass
+import app.taiyoshi.data.creator.net.SourceTestClient
 import app.taiyoshi.data.discovery.PackageManagerExtensionDiscovery
 import app.taiyoshi.data.download.ApkDownloadEngine
 import app.taiyoshi.data.download.DownloadCoordinator
@@ -21,6 +24,8 @@ import app.taiyoshi.data.store.RoomRepositoryStore
 import app.taiyoshi.data.store.RoomUpdateHistoryStore
 import app.taiyoshi.domain.compatibility.CompatibilityRegistry
 import app.taiyoshi.domain.creator.ProjectStorage
+import app.taiyoshi.domain.creator.build.BuildEndpoint
+import app.taiyoshi.domain.creator.build.BuildProvider
 import app.taiyoshi.domain.extensions.InstalledExtensionDiscovery
 import app.taiyoshi.domain.extensions.ReaderSelection
 import app.taiyoshi.domain.repositories.BackgroundRefreshScheduler
@@ -60,6 +65,16 @@ class AppContainer(
         RoomRepositoryStore(database.repositoryDao(), database.cachedExtensionDao())
     val discovery: InstalledExtensionDiscovery = PackageManagerExtensionDiscovery(appContext)
     val projectStorage: ProjectStorage = ProjectStore(appContext)
+
+    // Visual Builder (Milestone 4): SSRF-guarded test transport, the
+    // optional Cloudflare bot-check solver, and the remote-first build
+    // provider (honest NOT_CONFIGURED until the user sets an endpoint).
+    val buildEndpoint: BuildEndpoint = BuildEndpoint()
+    val buildProvider: BuildProvider = ConfigurableBuildProvider(buildEndpoint)
+    val sourceTestClient: SourceTestClient = SourceTestClient()
+    val cloudflareBypass: CloudflareBypass = CloudflareBypass(appContext)
+    /** Where exported configs/APKs land (app-private, inspectable via UI). */
+    val creatorExportDir: File = File(appContext.filesDir, "creator-exports")
     val readerSelection: ReaderSelection = DatastoreReaderSelection(preferences)
 
     // --- Updater (Milestone 3) --------------------------------------------

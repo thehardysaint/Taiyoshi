@@ -133,7 +133,14 @@ fun TaiyoshiRoot(
 
             composable(Destination.CREATOR.route) {
                 val vm: CreatorViewModel = viewModel(
-                    factory = CreatorViewModel.factory(storage = container.projectStorage),
+                    factory = CreatorViewModel.factory(
+                        storage = container.projectStorage,
+                        tester = container.sourceTestClient,
+                        buildProvider = container.buildProvider,
+                        buildEndpoint = container.buildEndpoint,
+                        preferences = container.preferences,
+                        exportDir = container.creatorExportDir,
+                    ),
                 )
                 CreatorScreen(viewModel = vm)
             }

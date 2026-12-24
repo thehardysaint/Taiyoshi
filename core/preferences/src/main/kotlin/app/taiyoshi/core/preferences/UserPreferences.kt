@@ -31,6 +31,8 @@ class UserPreferences(private val context: Context) {
         context.dataStore.data.map { it[KEY_BACKGROUND_REFRESH] ?: true }
     val lastUpdateCheckAt: Flow<Long> =
         context.dataStore.data.map { it[KEY_LAST_UPDATE_CHECK] ?: 0L }
+    val buildServiceUrl: Flow<String> =
+        context.dataStore.data.map { it[KEY_BUILD_SERVICE_URL] ?: "" }
 
     suspend fun setThemeMode(mode: String) {
         require(mode in setOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK))
@@ -58,6 +60,13 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setLastUpdateCheckAt(millis: Long) {
         context.dataStore.edit { it[KEY_LAST_UPDATE_CHECK] = millis }
+    }
+
+    suspend fun setBuildServiceUrl(url: String) {
+        context.dataStore.edit { prefs ->
+            if (url.isBlank()) prefs.remove(KEY_BUILD_SERVICE_URL)
+            else prefs[KEY_BUILD_SERVICE_URL] = url.trim()
+        }
     }
 
     // --- Milestone 3: updater settings ------------------------------------
@@ -135,6 +144,7 @@ class UserPreferences(private val context: Context) {
         private val KEY_REFRESH_REPOS_ON_START = booleanPreferencesKey("refresh_repos_on_start")
         private val KEY_BACKGROUND_REFRESH = booleanPreferencesKey("background_refresh")
         private val KEY_LAST_UPDATE_CHECK = longPreferencesKey("last_update_check_at")
+        private val KEY_BUILD_SERVICE_URL = stringPreferencesKey("build_service_url")
         private val KEY_SELECTED_READER = stringPreferencesKey("selected_reader_package")
         private val KEY_AUTO_UPDATE_CHECKS = booleanPreferencesKey("auto_update_checks")
         private val KEY_UPDATE_CHECK_INTERVAL = longPreferencesKey("update_check_interval_hours")

@@ -39,6 +39,7 @@ class UpdatePlannerTest {
         pkg: String = "eu.kanade.tachiyomi.extension.en.foo",
         versionCode: Long = 11,
         versionName: String = "1.4.10",
+        extensionLib: String? = "1.6",
     ) = AvailableExtension(
         packageName = pkg,
         name = "Foo",
@@ -47,6 +48,7 @@ class UpdatePlannerTest {
         versionCode = versionCode,
         apkName = "tachiyomi-en.foo-v1.4.10.apk",
         repositoryId = repoId.value,
+        extensionLib = extensionLib,
     )
 
     private val mihonReader = InstalledReaderApp("app.mihon", "Mihon", "0.16", 16)
@@ -101,20 +103,35 @@ class UpdatePlannerTest {
 
     @Test
     fun blocksWhenNoDetectedReaderIsCompatible() {
-        // Only J2K detected, extension API exceeds its assumed range
-        val j2k = InstalledReaderApp("eu.kanade.tachiyomi.j2k", "J2K", "1.0", 1)
+        // Only Mihon detected; extension declares lib 1.4 which Mihon's
+        // evidenced SUPPORTED_LIB_VERSIONS=[1.6] does not load.
         val candidate = planner.buildCandidate(
             installed = installed(),
-            available = available(versionName = "1.9.1"),
+            available = available(extensionLib = "1.4"),
             repository = trustedRepo,
-            detectedReaders = listOf(j2k),
+            detectedReaders = listOf(mihonReader),
         )
         assertEquals(UpdateStatus.UPDATE_BLOCKED, candidate.status)
         assertTrue(candidate.blockedReasons.any { it.contains("Not compatible") })
         assertEquals(
             app.taiyoshi.domain.compatibility.CompatibilityVerdict.INCOMPATIBLE,
-            candidate.compatibilityVerdicts["TACHIYOMI_J2K"],
+            candidate.compatibilityVerdicts["MIHON"],
         )
+    }
+
+    @Test
+    fun blocksLegacyIndexUpdatesWhenCompatibilityIsUnverified() {
+        // No extensionLib (legacy index) + only J2K detected (band
+        // unverified) → PARTIAL everywhere → blocked, never assumed ok.
+        val j2k = InstalledReaderApp("eu.kanade.tachiyomi.j2k", "J2K", "1.0", 1)
+        val candidate = planner.buildCandidate(
+            installed = installed(),
+            available = available(extensionLib = null),
+            repository = trustedRepo,
+            detectedReaders = listOf(j2k),
+        )
+        assertEquals(UpdateStatus.UPDATE_BLOCKED, candidate.status)
+        assertTrue(candidate.blockedReasons.any { it.contains("Not compatible") })
     }
 
     @Test

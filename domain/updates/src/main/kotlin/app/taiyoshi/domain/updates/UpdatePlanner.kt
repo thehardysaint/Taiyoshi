@@ -158,7 +158,9 @@ sealed interface InstallPlanResult {
 fun planInstall(candidate: UpdateCandidate): InstallPlanResult = when (candidate.status) {
     UpdateStatus.UPDATE_AVAILABLE -> InstallPlanResult.Ready(
         candidate,
-        apkUrl(candidate.repository.url, candidate.available.apkName),
+        // v2 indexes publish an absolute download URL (GitHub releases
+        // etc.); legacy indexes fall back to <repo>/apk/<name>.
+        candidate.available.apkUrl ?: apkUrl(candidate.repository.url, candidate.available.apkName),
     )
     UpdateStatus.UPDATE_BLOCKED -> InstallPlanResult.Rejected(
         candidate.blockedReasons.joinToString("; ").ifBlank { "Update is blocked" },

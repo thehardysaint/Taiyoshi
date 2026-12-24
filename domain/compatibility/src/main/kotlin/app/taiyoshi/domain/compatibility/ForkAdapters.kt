@@ -5,17 +5,26 @@ import app.taiyoshi.domain.extensions.ExtensionPackageConventions
 /*
  * Adapter table.
  *
- * IMPORTANT: application ids and API ranges marked "assumed" are
- * best-effort values pending on-device verification (tracked in
- * docs/compatibility.md). They are configuration, not hard-coded truth:
- * correcting them must never require touching assessment logic.
+ * `supportedLibLevels` values are transcribed from each fork's
+ * ExtensionLoader `SUPPORTED_LIB_VERSIONS` (evidence citations below;
+ * verification status tracked in docs/compatibility.md). Forks without
+ * a verified value return null — their assessments degrade to
+ * PARTIAL/UNKNOWN instead of guessing.
+ *
+ * Namespace policy: every evidenced fork loads the canonical
+ * `eu.kanade.tachiyomi.extension` namespace (their loaders key off the
+ * `tachiyomi.extension` uses-feature, not the package prefix); fork
+ * namespace candidates live in ExtensionPackageConventions.
  */
 
 class TachiyomiAdapter : CompatibilityAdapter {
     override val fork = ReaderFork.TACHIYOMI
     override fun supportedNamespaces() = setOf(ExtensionPackageConventions.CANONICAL_PREFIX)
-    // Original Tachiyomi is frozen; its final API band is assumed 1.0..1.5.
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 5)
+    // The original project was discontinued and its repository removed;
+    // no SUPPORTED_LIB_VERSIONS source could be verified for its final
+    // release, so the band stays unverified (null).
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? = null
+    override fun evidenceCitation(): String? = null
 }
 
 class MihonAdapter : CompatibilityAdapter {
@@ -24,8 +33,12 @@ class MihonAdapter : CompatibilityAdapter {
         ExtensionPackageConventions.CANONICAL_PREFIX,
         "app.mihon.extension",
     )
-    // Mihon tracks the current extension API band (assumed 1.0..1.99).
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 99)
+    // mihonapp/mihon ExtensionLoader.kt: SUPPORTED_LIB_VERSIONS = listOf(1.6)
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? =
+        setOf(ExtensionApiLevel(1, 6))
+
+    override fun evidenceCitation(): String =
+        "mihonapp/mihon ExtensionLoader.kt SUPPORTED_LIB_VERSIONS=[1.6]"
 }
 
 class KomikkuAdapter : CompatibilityAdapter {
@@ -34,39 +47,52 @@ class KomikkuAdapter : CompatibilityAdapter {
         ExtensionPackageConventions.CANONICAL_PREFIX,
         "com.komikku.extension",
     )
-    // Komikku tracks modern API levels (assumed band).
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 99)
+    // komikku-app/komikku ExtensionLoader.kt: listOf(1.4, 1.6)
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? =
+        setOf(ExtensionApiLevel(1, 4), ExtensionApiLevel(1, 6))
+
+    override fun evidenceCitation(): String =
+        "komikku-app/komikku ExtensionLoader.kt SUPPORTED_LIB_VERSIONS=[1.4, 1.6]"
 }
 
 class TachiyomiSyAdapter : CompatibilityAdapter {
     override val fork = ReaderFork.TACHIYOMI_SY
     override fun supportedNamespaces() = setOf(ExtensionPackageConventions.CANONICAL_PREFIX)
-    // SY historically loads canonical extensions (assumed band).
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 99)
+    // jobobby04/TachiyomiSY ExtensionLoader.kt: listOf(1.4, 1.6)
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? =
+        setOf(ExtensionApiLevel(1, 4), ExtensionApiLevel(1, 6))
+
+    override fun evidenceCitation(): String =
+        "jobobby04/TachiyomiSY ExtensionLoader.kt SUPPORTED_LIB_VERSIONS=[1.4, 1.6]"
 }
 
 class TachiyomiJ2kAdapter : CompatibilityAdapter {
     override val fork = ReaderFork.TACHIYOMI_J2K
     override fun supportedNamespaces() = setOf(ExtensionPackageConventions.CANONICAL_PREFIX)
-    // J2K development slowed earlier; assumed to cap below the newest API.
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 5)
+    // No verified SUPPORTED_LIB_VERSIONS yet (loader lives at a
+    // non-standard path in Jays2Kings/tachiyomiJ2K); unverified = null.
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? = null
+    override fun evidenceCitation(): String? = null
 }
 
 class TachiyomiAzAdapter : CompatibilityAdapter {
     override val fork = ReaderFork.TACHIYOMI_AZ
     override fun supportedNamespaces() = setOf(ExtensionPackageConventions.CANONICAL_PREFIX)
-    // AZ maintains its own cadence (assumed band).
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 99)
+    // No verified SUPPORTED_LIB_VERSIONS yet (az4521/TachiyomiAZ layout
+    // differs from Mihon); unverified = null.
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? = null
+    override fun evidenceCitation(): String? = null
 }
 
 /**
  * Fallback adapter for readers Taiyoshi has no dedicated rules for:
- * only the canonical namespace and a conservative API band are assumed.
+ * only the canonical namespace is assumed, no lib band is claimed.
  */
 class GenericAdapter : CompatibilityAdapter {
     override val fork = ReaderFork.GENERIC
     override fun supportedNamespaces() = setOf(ExtensionPackageConventions.CANONICAL_PREFIX)
-    override fun maxSupportedApi() = ExtensionApiLevel(1, 99)
+    override fun supportedLibLevels(): Set<ExtensionApiLevel>? = null
+    override fun evidenceCitation(): String? = null
 }
 
 /** All adapters, keyed by fork. */

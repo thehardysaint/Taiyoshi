@@ -111,7 +111,7 @@ jobs:
           TAIYOSHI_KEY_ALIAS: ${{ secrets.TAIYOSHI_KEY_ALIAS }}
           TAIYOSHI_KEY_PASSWORD: ${{ secrets.TAIYOSHI_KEY_PASSWORD }}
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew -q --console=plain assembleRelease
 
       - name: Verify ABI coverage
         run: |

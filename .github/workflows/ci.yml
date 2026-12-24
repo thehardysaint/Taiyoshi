@@ -186,7 +186,8 @@ jobs:
 
       - name: Gradle unit tests
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew -q --console=plain testDebugUnitTest
+          # No -q here: failing-test lines must reach the ci-run.sh annotation.
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew --console=plain testDebugUnitTest
 
       - name: Build debug APKs (ABI splits)
         run: |

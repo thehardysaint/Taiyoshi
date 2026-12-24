@@ -2,8 +2,12 @@ package app.taiyoshi.domain.repositories
 
 import app.taiyoshi.core.common.TaiyoshiFailure
 import app.taiyoshi.core.common.TaiyoshiResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -198,5 +202,35 @@ class RepositoryManagerTest {
         manager.removeRepository(repo.id)
         assertNull(store.getRepository(repo.id))
         assertNull(store.getLastGoodIndex(repo.id))
+    }
+
+    @Test
+    fun cancelledRefreshPropagatesAndLeavesStateUntouched() = runBlocking {
+        val store = FakeStore()
+        // Seed a successful sync first.
+        val seedFetcher = FakeFetcher { fetched(it, goodIndexJson) }
+        val manager = RepositoryManager(store, seedFetcher)
+        val repo = (manager.addRepository("https://repo.example") as TaiyoshiResult.Success).value
+        manager.refresh(repo.id)
+        val seededRepo = store.getRepository(repo.id)!!
+        val seededIndex = store.getLastGoodIndex(repo.id)!!
+
+        // A fetcher that suspends forever (until cancelled).
+        val started = CompletableDeferred<Unit>()
+        val hangingFetcher = object : IndexFetcher {
+            override suspend fun fetch(url: String): TaiyoshiResult<FetchedIndex> {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val slowManager = RepositoryManager(store, hangingFetcher)
+        val job = launch { slowManager.refresh(repo.id) }
+        started.await()
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+
+        // Last-known-good state is byte-for-byte untouched.
+        assertEquals(seededRepo, store.getRepository(repo.id))
+        assertEquals(seededIndex, store.getLastGoodIndex(repo.id))
     }
 }

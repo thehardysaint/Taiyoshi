@@ -65,13 +65,18 @@ object CatalogQuery {
         }
         return byPackage.values.map { group ->
             val winner = resolveWinner(group)
+            val otherRepos = group.map { it.repositoryId }
+                .filter { it != winner.repositoryId }
+                .distinct()
+                .sorted()
             CatalogEntry(
                 extension = winner,
-                hasDuplicate = group.size > 1,
-                duplicateRepositoryIds = group.map { it.repositoryId }
-                    .filter { it != winner.repositoryId }
-                    .distinct()
-                    .sorted(),
+                // "Duplicate" = the same package offered by ANOTHER
+                // repository. Same-repo repeats are index noise: they
+                // still collapse to the highest versionCode above but
+                // are not surfaced as cross-repo duplicates.
+                hasDuplicate = otherRepos.isNotEmpty(),
+                duplicateRepositoryIds = otherRepos,
             )
         }
     }

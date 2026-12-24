@@ -44,7 +44,7 @@ object RepositoryIndexParser {
      * origins like `https://repo.example` never split inside the
      * scheme's `//`.
      */
-    internal fun documentBaseDir(url: String): String = try {
+    fun documentBaseDir(url: String): String = try {
         val uri = java.net.URI(url)
         val path = uri.path.orEmpty()
         val dir = if (path.endsWith('/')) path else path.substringBeforeLast('/', "")

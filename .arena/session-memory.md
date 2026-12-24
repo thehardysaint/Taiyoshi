@@ -1,6 +1,30 @@
 # Session Memory — Taiyoshi (branch arena/3f104c97-taiyoshi)
 
 # Current State
+**MILESTONE 3 (Production-Quality Extension Updater) COMPLETE** as of 2026-12-24:
+branch tip (with report) `…`, local `scripts/jvm-verify.sh` → **OK (178 tests)**, GitHub Actions
+run **51611973929 (e6338c2) = success** (6/6 jobs incl. Android build + five-APK ABI verification);
+run **51610758802 (1833421)** also green. Deliverables: `docs/extension-updater-report.md`
+(features/arch/security/tests/CI/APKs/device-status/limitations) + `docs/compatibility.md` (M2).
+M3 stack: domain `DownloadQueue` (dedup, per-package lock, concurrency default 2 live 1–4, bounded
+backoff 1s→60s/5 attempts, pause/resume/cancel, process-restart requeue), `ValidationGate` five
+distinct properties (AUTO strict / MANUAL confirm; cert change + unknown compat never auto),
+`UpdateHistory` audit port, `DiskSpaceGuard`; `HttpTransport.downloadTo(resume)` + `ResumePlan`
+(206 append / 200 truncate / 416 reset); Room **v3** (`download_queue`, `update_history`,
+additive migration); data `ApkDownloadEngine`/`DownloadCoordinator` (wifi-only for auto starts,
+throttled progress), `PackageInstallCoordinator` (PackageInstaller sessions, observed results,
+PENDING_USER_ACTION), `UpdatePipeline` (validate→gate→install→history); app `UpdateCheckWorker`
++ `WorkManagerUpdateCheckScheduler` (6/12/24h, notify + optional auto-download, NEVER auto-install);
+settings: auto-checks/frequency/notifications(+POST_NOTIFICATIONS runtime request)/auto-download/
+wifi-only/concurrency; new `feature/updates` Update Center (Available/Queue/History tabs, Update all,
+speed/progress, confirmation dialogs only when gate requires); Installed Update=enqueue only,
+install in Update Center; Home quick action + notification deep-link entry points; `Routes.UPDATE_CENTER`.
+**Device verification: NONE available** — no emulator/hardware claims anywhere (report §7).
+Follow-ups: on-device install-session pass before release; v2/v3-only signer continuity still
+platform-`PackageInfo`-based (NONE_KNOWN never guessed).
+
+---
+# Previous (Milestone 2) state
 **MILESTONE 2 (Extension Provider + Compatibility Engine) COMPLETE** as of 2026-12-24:
 branch tip `3366e7f`, `scripts/jvm-verify.sh` → `OK (133 tests)`, GitHub Actions run
 **51596578597 = success** (all 6 jobs: JVM, Android build incl. Gradle unit tests +

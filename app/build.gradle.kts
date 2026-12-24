@@ -105,19 +105,23 @@ android {
 
     // Artifact naming: Taiyoshi-armv7.apk, Taiyoshi-arm64.apk,
     // Taiyoshi-x86.apk, Taiyoshi-x86_64.apk, Taiyoshi-universal.apk
+    // The ABI is read from AGP's default per-split file name
+    // (e.g. app-arm64-v8a-release.apk / app-universal-release.apk);
+    // renaming is idempotent so repeated configuration passes are safe.
     applicationVariants.configureEach {
         outputs.all {
             val output = this as BaseVariantOutputImpl
-            val abi = filters.firstOrNull()?.filterIdentifier ?: "all"
-            val mapped = when (abi) {
-                "armeabi-v7a" -> "armv7"
-                "arm64-v8a" -> "arm64"
-                "x86" -> "x86"
-                "x86_64" -> "x86_64"
-                "universal" -> "universal"
-                else -> abi
+            if (!output.outputFileName.startsWith("Taiyoshi-")) {
+                val defaultName = output.outputFileName
+                val mapped = when {
+                    defaultName.contains("armeabi-v7a") -> "armv7"
+                    defaultName.contains("arm64-v8a") -> "arm64"
+                    defaultName.contains("x86_64") -> "x86_64"
+                    defaultName.contains("x86") -> "x86"
+                    else -> "universal"
+                }
+                output.outputFileName = "Taiyoshi-$mapped.apk"
             }
-            output.outputFileName = "Taiyoshi-$mapped.apk"
         }
     }
 

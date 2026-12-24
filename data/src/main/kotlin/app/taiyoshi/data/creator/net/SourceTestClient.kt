@@ -66,23 +66,26 @@ class SourceTestClient(
             .followSslRedirects(false)
             .dns(ValidatingDns())
             .build()
-
-        /** DNS that refuses answers containing private/loopback/etc. */
-        class ValidatingDns : Dns {
-            override fun lookup(hostname: String): List<InetAddress> {
-                val addresses = Dns.SYSTEM.lookup(hostname)
-                val offending = addresses.firstOrNull { addr ->
-                    UrlPolicy.blockedAddressReason(addr) != null
-                }
-                if (offending != null) {
-                    throw IOException(
-                        "refusing $hostname: resolves to ${offending.hostAddress}",
-                    )
-                }
-                return addresses
-            }
-        }
     }
+
+/**
+ * DNS that refuses answers containing private/loopback/etc. — blocks
+ * DNS-rebinding attacks where a hostname later resolves inward.
+ */
+class ValidatingDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = Dns.SYSTEM.lookup(hostname)
+        val offending = addresses.firstOrNull { addr ->
+            UrlPolicy.blockedAddressReason(addr) != null
+        }
+        if (offending != null) {
+            throw IOException(
+                "refusing $hostname: resolves to ${offending.hostAddress}",
+            )
+        }
+        return addresses
+    }
+}
 
     /**
      * Fetches [rawUrl] with all guards applied. When a solvable

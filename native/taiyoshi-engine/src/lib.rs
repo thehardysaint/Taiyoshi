@@ -20,7 +20,7 @@ pub extern "system" fn Java_app_taiyoshi_core_security_NativeEngine_nativeVersio
     _env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let mut env = _env;
+    let env = _env;
     match env.new_string(env!("CARGO_PKG_VERSION")) {
         Ok(s) => s.into_raw(),
         Err(_) => std::ptr::null_mut(),
@@ -37,7 +37,7 @@ pub extern "system" fn Java_app_taiyoshi_core_security_NativeEngine_nativeSha256
 ) -> jstring {
     let mut env = env;
     let path = match env.get_string(&path) {
-        Ok(p) => p.to_str().map(|s| s.to_string()),
+        Ok(p) => p.to_str().ok().map(|s| s.to_string()),
         Err(_) => None,
     };
     let hex = path.and_then(|p| hash::sha256_file(p.as_str()).ok());
@@ -60,7 +60,7 @@ pub extern "system" fn Java_app_taiyoshi_core_security_NativeEngine_nativeInspec
 ) -> jstring {
     let mut env = env;
     let path = match env.get_string(&path) {
-        Ok(p) => p.to_str().map(|s| s.to_string()),
+        Ok(p) => p.to_str().ok().map(|s| s.to_string()),
         Err(_) => None,
     };
     let summary = path.and_then(|p| archive::inspect(p.as_str()).ok());

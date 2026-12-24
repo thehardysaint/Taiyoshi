@@ -159,11 +159,11 @@ jobs:
 
       - name: Gradle unit tests
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew testDebugUnitTest --stacktrace
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew testDebugUnitTest
 
       - name: Build debug APKs (ABI splits)
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleDebug --stacktrace
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleDebug
 
       - name: Verify debug APK set + ABI coverage
         run: |
@@ -226,7 +226,7 @@ jobs:
 
       - name: Build release APKs (ABI splits + universal)
         run: |
-          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease --stacktrace
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease
 
       - name: Verify the five artifacts + ABI coverage
         run: |

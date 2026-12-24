@@ -19,7 +19,7 @@ if [ "$rc" -ne 0 ]; then
   echo "==> step failed (exit $rc): $*"
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
     # Encode the tail as a single multi-line annotation (%0A = newline).
-    enc=$(tail -n 80 "$LOG" | sed -z 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
+    enc=$(tail -n 120 "$LOG" | sed -z 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
     echo "::error::step failed (exit $rc): $* — output tail:%0A${enc}"
   fi
   exit "$rc"

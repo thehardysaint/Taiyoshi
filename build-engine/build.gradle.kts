@@ -1,3 +1,9 @@
+repositories {
+    // Included builds do not inherit the root settings' repositories;
+    // kotlin-dsl needs kotlin-stdlib/reflect from Maven Central.
+    mavenCentral()
+}
+
 plugins {
     `kotlin-dsl`
 }

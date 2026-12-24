@@ -201,6 +201,9 @@ jobs:
     # NOT a release: builds the release variant end-to-end to prove the
     # mandatory five-APK pipeline works, signed with a throwaway key that
     # exists only for this job and is never published anywhere.
+    # Runs after android-build so the Gradle dependency cache is warm —
+    # parallel cold starts hammered Maven Central into HTTP 429 flakes.
+    needs: android-build
     name: Release pipeline structure check (NOT published)
     runs-on: ubuntu-latest
     steps:

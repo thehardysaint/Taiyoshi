@@ -46,13 +46,15 @@ class SourceTestClient(
      * Defaults to the production [UrlPolicy]; tests inject a wrapper
      * that still delegates to it except for loopback fixtures.
      */
-    private val policy: (String) -> String? = { UrlPolicy.check(it) },
+    private val policy: (String) -> String? = { url ->
+        (UrlPolicy.check(url) as? UrlPolicy.Decision.Blocked)?.reason
+    },
     /** Optional bot-check solver — only ever runs on real challenges. */
     private val solver: ClearanceSolver? = null,
 ) : SourceTester {
 
     companion object {
-        const val MAX_BODY_BYTES = 2 * 1024 * 1024
+        const val MAX_BODY_BYTES: Long = 2L * 1024 * 1024
         const val MAX_REDIRECTS = 5
         const val PREVIEW_CHARS = 200_000
 

@@ -105,11 +105,11 @@ class SourceTestClientTest {
 
     @Test
     fun oversizedBodyIsTruncatedAtTheCap() = runBlocking {
-        val big = "A".repeat(SourceTestClient.MAX_BODY_BYTES + 4096)
+        val big = "A".repeat((SourceTestClient.MAX_BODY_BYTES + 4096).toInt())
         server.enqueue(MockResponse().setResponseCode(200).setBody(big))
         val resp = ok(client.fetch(server.url("/big").toString()))
         assertTrue(resp.truncated, "over-cap body must be flagged")
-        assertEquals(SourceTestClient.MAX_BODY_BYTES.toLong(), resp.bodyBytes)
+        assertEquals(SourceTestClient.MAX_BODY_BYTES, resp.bodyBytes)
         assertTrue(resp.bodyPreview.length <= SourceTestClient.PREVIEW_CHARS)
     }
 

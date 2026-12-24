@@ -36,20 +36,28 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { it[KEY_THEME_MODE] = mode }
     }
 
-    suspend fun setDynamicColor(enabled: Boolean) =
+    // Block bodies (not `= dataStore.edit { … }`) so the public return
+    // type stays Unit — an expression body would expose datastore's
+    // Preferences type and force every consumer onto the datastore cp.
+    suspend fun setDynamicColor(enabled: Boolean) {
         context.dataStore.edit { it[KEY_DYNAMIC_COLOR] = enabled }
+    }
 
-    suspend fun setCheckUpdatesOnStart(enabled: Boolean) =
+    suspend fun setCheckUpdatesOnStart(enabled: Boolean) {
         context.dataStore.edit { it[KEY_CHECK_UPDATES_ON_START] = enabled }
+    }
 
-    suspend fun setRefreshReposOnStart(enabled: Boolean) =
+    suspend fun setRefreshReposOnStart(enabled: Boolean) {
         context.dataStore.edit { it[KEY_REFRESH_REPOS_ON_START] = enabled }
+    }
 
-    suspend fun setBackgroundRefreshEnabled(enabled: Boolean) =
+    suspend fun setBackgroundRefreshEnabled(enabled: Boolean) {
         context.dataStore.edit { it[KEY_BACKGROUND_REFRESH] = enabled }
+    }
 
-    suspend fun setLastUpdateCheckAt(millis: Long) =
+    suspend fun setLastUpdateCheckAt(millis: Long) {
         context.dataStore.edit { it[KEY_LAST_UPDATE_CHECK] = millis }
+    }
 
     companion object {
         const val THEME_SYSTEM = "system"

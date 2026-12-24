@@ -1,0 +1,127 @@
+name: Release (5 APKs)
+
+# Mandatory release artifact set:
+#   Taiyoshi-armv7.apk, Taiyoshi-arm64.apk, Taiyoshi-x86.apk,
+#   Taiyoshi-x86_64.apk, Taiyoshi-universal.apk
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: "26.3.11579264"
+
+jobs:
+  native-engine:
+    name: Rust engine (4 ABIs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up NDK
+        uses: android-actions/setup-android@v3
+      - run: sdkmanager --install "ndk;${NDK_VERSION}"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: >
+            aarch64-linux-android
+            armv7-linux-androideabi
+            i686-linux-android
+            x86_64-linux-android
+
+      - name: Compile all ABI variants
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+        run: scripts/compile-native.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-libs
+          path: build/native-libs/
+          if-no-files-found: error
+
+  build-apks:
+    name: Build + verify 5 APKs
+    needs: native-engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - run: sdkmanager --install "ndk;${NDK_VERSION}" "build-tools;35.0.0" "platforms;android-35"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-libs
+          path: build/native-libs/
+
+      - name: Prepare signing key
+        env:
+          TAIYOSHI_STORE_B64: ${{ secrets.TAIYOSHI_STORE_B64 }}
+        run: |
+          if [ -n "$TAIYOSHI_STORE_B64" ]; then
+            echo "$TAIYOSHI_STORE_B64" | base64 -d > "$HOME/taiyoshi.keystore"
+            echo "TAIYOSHI_STORE_FILE=$HOME/taiyoshi.keystore" >> "$GITHUB_ENV"
+            echo "Using repository signing secret."
+          else
+            echo "::warning::No TAIYOSHI_STORE_B64 secret — signing with an EPHEMERAL CI key. Artifacts installable but NOT the official release key."
+            keytool -genkeypair -keystore "$HOME/taiyoshi.keystore" \
+              -storepass taiyoshi -keypass taiyoshi \
+              -alias taiyoshi -keyalg RSA -keysize 2048 -validity 30 \
+              -dname "CN=Taiyoshi CI Ephemeral"
+            echo "TAIYOSHI_STORE_FILE=$HOME/taiyoshi.keystore" >> "$GITHUB_ENV"
+            echo "TAIYOSHI_STORE_PASSWORD=taiyoshi" >> "$GITHUB_ENV"
+            echo "TAIYOSHI_KEY_ALIAS=taiyoshi" >> "$GITHUB_ENV"
+            echo "TAIYOSHI_KEY_PASSWORD=taiyoshi" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APKs (ABI splits + universal)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Verify ABI coverage
+        run: python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/Taiyoshi-*.apk dist/
+          ls -la dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taiyoshi-apks
+          path: dist/Taiyoshi-*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub release
+    needs: build-apks
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: taiyoshi-apks
+          path: dist
+
+      - name: Create release with all five APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.apk \
+            --title "Taiyoshi ${GITHUB_REF_NAME}" \
+            --notes "Automated release: armv7, arm64, x86, x86_64, and universal APKs. Every artifact contains libtaiyoshi-engine.so for its ABI(s) — verified by scripts/verify-apk-abis.py."

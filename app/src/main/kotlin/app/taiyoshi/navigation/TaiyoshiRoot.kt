@@ -1,0 +1,145 @@
+package app.taiyoshi.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.taiyoshi.di.AppContainer
+import app.taiyoshi.feature.creator.CreatorScreen
+import app.taiyoshi.feature.creator.CreatorViewModel
+import app.taiyoshi.feature.explore.ExploreScreen
+import app.taiyoshi.feature.explore.ExploreViewModel
+import app.taiyoshi.feature.home.HomeScreen
+import app.taiyoshi.feature.home.HomeViewModel
+import app.taiyoshi.feature.installed.InstalledScreen
+import app.taiyoshi.feature.installed.InstalledViewModel
+import app.taiyoshi.feature.repositories.RepositoriesScreen
+import app.taiyoshi.feature.repositories.RepositoriesViewModel
+import app.taiyoshi.feature.settings.SettingsScreen
+import app.taiyoshi.feature.settings.SettingsViewModel
+
+/**
+ * App shell: bottom navigation across the five primary destinations,
+ * plus the secondary Repositories route.
+ */
+@Composable
+fun TaiyoshiRoot(container: AppContainer) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val primaryRoutes = Destination.entries.map { it.route }
+    val showBottomBar = currentRoute == null || currentRoute in primaryRoutes ||
+        currentRoute == Routes.REPOSITORIES
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    Destination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = currentRoute == destination.route,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(destination.icon, contentDescription = destination.label) },
+                            label = { Text(destination.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Destination.HOME.route,
+            modifier = Modifier.padding(padding),
+        ) {
+            composable(Destination.HOME.route) {
+                val vm: HomeViewModel = viewModel(
+                    factory = HomeViewModel.factory(
+                        discovery = container.discovery,
+                        store = container.repositoryStore,
+                        planner = container.updatePlanner,
+                        manager = container.repositoryManager,
+                    ),
+                )
+                HomeScreen(
+                    viewModel = vm,
+                    onOpenRepositories = { navController.navigate(Routes.REPOSITORIES) },
+                    onOpenExplore = { navController.navigate(Destination.EXPLORE.route) },
+                    onOpenInstalled = { navController.navigate(Destination.INSTALLED.route) },
+                )
+            }
+
+            composable(Destination.EXPLORE.route) {
+                val vm: ExploreViewModel = viewModel(
+                    factory = ExploreViewModel.factory(store = container.repositoryStore),
+                )
+                ExploreScreen(viewModel = vm)
+            }
+
+            composable(Destination.INSTALLED.route) {
+                val vm: InstalledViewModel = viewModel(
+                    factory = InstalledViewModel.factory(
+                        discovery = container.discovery,
+                        store = container.repositoryStore,
+                        planner = container.updatePlanner,
+                        installer = container.installer,
+                        manager = container.repositoryManager,
+                    ),
+                )
+                InstalledScreen(viewModel = vm)
+            }
+
+            composable(Destination.CREATOR.route) {
+                val vm: CreatorViewModel = viewModel(
+                    factory = CreatorViewModel.factory(storage = container.projectStorage),
+                )
+                CreatorScreen(viewModel = vm)
+            }
+
+            composable(Destination.SETTINGS.route) {
+                val vm: SettingsViewModel = viewModel(
+                    factory = SettingsViewModel.factory(
+                        preferences = container.preferences,
+                        scheduler = container.backgroundScheduler,
+                    ),
+                )
+                SettingsScreen(
+                    viewModel = vm,
+                    onOpenRepositories = { navController.navigate(Routes.REPOSITORIES) },
+                )
+            }
+
+            composable(Routes.REPOSITORIES) {
+                val vm: RepositoriesViewModel = viewModel(
+                    factory = RepositoriesViewModel.factory(
+                        store = container.repositoryStore,
+                        manager = container.repositoryManager,
+                    ),
+                )
+                RepositoriesScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,260 @@
+package app.taiyoshi.feature.installed
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.taiyoshi.core.designsystem.component.EmptyState
+import app.taiyoshi.core.designsystem.component.ErrorState
+import app.taiyoshi.core.designsystem.component.StatusChip
+import app.taiyoshi.domain.updates.UpdateStatus
+
+@Composable
+fun InstalledScreen(viewModel: InstalledViewModel) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+
+    // Hand a staged APK to the system installer — user confirmation on
+    // the system side is mandatory; Taiyoshi never installs silently.
+    LaunchedEffect(state.installRequest) {
+        val request = state.installRequest ?: return@LaunchedEffect
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(request.contentUri), "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            snackbar.showSnackbar("Cannot open installer: ${e.message}")
+        }
+        viewModel.consumeInstallRequest()
+    }
+
+    LaunchedEffect(state.installError) {
+        state.installError?.let {
+            snackbar.showSnackbar(it)
+            viewModel.dismissInstallError()
+        }
+    }
+
+    LaunchedEffect(state.checkMessage) {
+        state.checkMessage?.let { snackbar.showSnackbar(it) }
+    }
+
+    ScaffoldLike(snackbar) {
+        when {
+            state.isLoading && state.entries.isEmpty() && state.error == null ->
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+
+            state.error != null && state.entries.isEmpty() ->
+                ErrorState(
+                    title = "Couldn't read installed extensions",
+                    description = state.error ?: "Unknown error",
+                    onRetry = viewModel::refresh,
+                )
+
+            state.entries.isEmpty() ->
+                EmptyState(
+                    icon = Icons.Outlined.Extension,
+                    title = "No extensions installed",
+                    description = "Extensions installed by your reader app will appear here, " +
+                        "along with their update status.",
+                )
+
+            else -> InstalledList(state, viewModel)
+        }
+    }
+}
+
+@Composable
+private fun ScaffoldLike(
+    snackbar: SnackbarHostState,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Installed extensions", style = MaterialTheme.typography.titleLarge)
+        }
+        content()
+        SnackbarHost(hostState = snackbar, modifier = Modifier.padding(8.dp))
+    }
+}
+
+@Composable
+private fun InstalledList(state: InstalledUiState, viewModel: InstalledViewModel) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = viewModel::checkForUpdates,
+                    enabled = !state.isChecking,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (state.isChecking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .width(16.dp)
+                                .height(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("Check for updates")
+                    }
+                }
+            }
+        }
+
+        if (state.readerApps.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Readers: " + state.readerApps.joinToString { it.label },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        items(state.entries, key = { it.extension.packageName }) { entry ->
+            InstalledRow(entry, viewModel)
+        }
+    }
+}
+
+@Composable
+private fun InstalledRow(entry: InstalledEntry, viewModel: InstalledViewModel) {
+    val ext = entry.extension
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = ext.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = ext.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                StatusChipFor(entry.status)
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Installed v${ext.versionName}" +
+                        (entry.candidate?.available?.let { " → v${it.versionName}" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                when (entry.status) {
+                    UpdateStatus.UPDATE_AVAILABLE -> Button(
+                        onClick = { viewModel.install(entry) },
+                        enabled = viewModel.state.value.installingPackage == null,
+                    ) {
+                        Text("Update")
+                    }
+                    UpdateStatus.UPDATE_BLOCKED -> Text(
+                        text = entry.blockedReasons.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    UpdateStatus.NOT_IN_INDEX -> Text(
+                        text = "Not in any index",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusChipFor(status: UpdateStatus) {
+    val (label, container, content) = when (status) {
+        UpdateStatus.UP_TO_DATE ->
+            Triple("Up to date", MaterialTheme.colorScheme.secondaryContainer,
+                MaterialTheme.colorScheme.onSecondaryContainer)
+        UpdateStatus.UPDATE_AVAILABLE ->
+            Triple("Update", MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.onPrimaryContainer)
+        UpdateStatus.UPDATE_BLOCKED ->
+            Triple("Blocked", MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer)
+        UpdateStatus.NOT_IN_INDEX, UpdateStatus.UNKNOWN ->
+            Triple("Unknown", MaterialTheme.colorScheme.surfaceContainerHigh,
+                MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    StatusChip(label = label, containerColor = container, contentColor = content)
+}

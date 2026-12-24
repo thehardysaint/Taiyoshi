@@ -1,0 +1,24 @@
+[package]
+name = "taiyoshi-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Native engine for Taiyoshi: fast hashing and archive inspection"
+license = "Apache-2.0"
+rust-version = "1.74"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# SHA-256 implementation maintained by the RustCrypto project.
+sha2 = "0.10"
+# JNI bindings (generated against the standard Android JNI ABI).
+jni = "0.21"
+
+[profile.release]
+# Strip symbols but keep line names for readable crash reports.
+strip = "symbols"
+lto = true
+codegen-units = 1
+opt-level = "s"
+panic = "abort"

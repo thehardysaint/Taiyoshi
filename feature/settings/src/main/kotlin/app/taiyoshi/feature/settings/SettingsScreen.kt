@@ -1,0 +1,208 @@
+package app.taiyoshi.feature.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.taiyoshi.core.designsystem.component.SectionHeader
+import app.taiyoshi.core.designsystem.component.StatusChip
+import app.taiyoshi.core.preferences.UserPreferences
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onOpenRepositories: () -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        SectionHeader(title = "Settings")
+
+        // Appearance
+        SettingsSubheader("Appearance")
+        ThemeOption("Follow system", UserPreferences.THEME_SYSTEM, state.themeMode, viewModel)
+        ThemeOption("Light", UserPreferences.THEME_LIGHT, state.themeMode, viewModel)
+        ThemeOption("Dark", UserPreferences.THEME_DARK, state.themeMode, viewModel)
+        ToggleRow(
+            title = "Dynamic color",
+            subtitle = "Use wallpaper-based colors (Android 12+)",
+            checked = state.dynamicColor,
+            onCheckedChange = viewModel::setDynamicColor,
+        )
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        // Updates
+        SettingsSubheader("Updates")
+        ToggleRow(
+            title = "Check updates on start",
+            subtitle = "Compare installed extensions with repository indexes",
+            checked = state.checkUpdatesOnStart,
+            onCheckedChange = viewModel::setCheckUpdatesOnStart,
+        )
+        ToggleRow(
+            title = "Refresh repositories on start",
+            subtitle = "Fetch the latest catalogs when Taiyoshi opens",
+            checked = state.refreshReposOnStart,
+            onCheckedChange = viewModel::setRefreshReposOnStart,
+        )
+        ToggleRow(
+            title = "Background refresh",
+            subtitle = "Periodic sync every 12 hours (network required)",
+            checked = state.backgroundRefresh,
+            onCheckedChange = viewModel::setBackgroundRefresh,
+        )
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        // Repositories entry
+        SettingsSubheader("Extension sources")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .clickable(onClick = onOpenRepositories),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("Repositories", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Add, trust, and refresh repositories",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "›",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+        // About
+        SettingsSubheader("About")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+        ) {
+            Text("Native engine", style = MaterialTheme.typography.bodyLarge)
+            StatusChip(
+                label = if (state.nativeEngineAvailable) {
+                    "Rust ${state.nativeEngineVersion}"
+                } else {
+                    "Kotlin fallback"
+                },
+                containerColor = if (state.nativeEngineAvailable) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (state.nativeEngineAvailable) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+        Text(
+            text = "The Rust engine accelerates hashing and archive inspection; " +
+                "all validation rules run identically in either mode.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Taiyoshi is an independent ecosystem manager and is not " +
+                "affiliated with Tachiyomi, Mihon, or any fork project.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun SettingsSubheader(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+private fun ThemeOption(
+    label: String,
+    value: String,
+    selected: String,
+    viewModel: SettingsViewModel,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected == value, onClick = { viewModel.setThemeMode(value) })
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

@@ -128,8 +128,9 @@ android {
     sourceSets {
         getByName("main") {
             // Native libraries produced by scripts/compile-native.sh via the
-            // taiyoshi.native-engine convention plugin.
-            jniLibs.srcDir(layout.buildDirectory.dir("native-libs"))
+            // taiyoshi.native-engine convention plugin. They land in the
+            // REPO-ROOT build/native-libs (rootDir), not app/build.
+            jniLibs.srcDir(rootProject.layout.buildDirectory.dir("native-libs"))
         }
     }
 }

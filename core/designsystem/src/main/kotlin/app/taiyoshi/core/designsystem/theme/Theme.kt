@@ -48,7 +48,7 @@ private val LightColors = lightColorScheme(
     surfaceContainerHigh = SurfaceContainerHighLight,
     surfaceContainerHighest = SurfaceContainerHighestLight,
     inverseSurface = SurfaceInverseLight,
-    onInverseSurface = OnSurfaceInverseLight,
+    inverseOnSurface = OnSurfaceInverseLight,
 )
 
 private val DarkColors = darkColorScheme(
@@ -82,7 +82,7 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = SurfaceContainerHighDark,
     surfaceContainerHighest = SurfaceContainerHighestDark,
     inverseSurface = SurfaceInverseDark,
-    onInverseSurface = OnSurfaceInverseDark,
+    inverseOnSurface = OnSurfaceInverseDark,
 )
 
 /** User-selectable theme mode. */

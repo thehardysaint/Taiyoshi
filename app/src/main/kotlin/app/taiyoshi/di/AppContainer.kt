@@ -80,13 +80,23 @@ class AppContainer(
     /** Volatile settings mirror — cheap reads from the pump loop. */
     val updaterSettings = UpdaterSettings()
 
+    private val connectivityManager =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
     val downloadCoordinator: DownloadCoordinator = DownloadCoordinator(
         queue = downloadQueue,
         engine = apkDownloadEngine,
         history = updateHistoryStore,
         scope = applicationScope,
         wifiOnly = { updaterSettings.wifiOnlyDownloads },
-        isMetered = { updaterSettings.isMetered },
+        // Queried live — Wi-Fi can drop mid-queue.
+        isMetered = {
+            try {
+                connectivityManager?.isActiveNetworkMetered ?: false
+            } catch (_: Exception) {
+                false
+            }
+        },
     )
 
     val installCoordinator: PackageInstallCoordinator =
@@ -110,17 +120,6 @@ class AppContainer(
     val compatibilityRegistry = CompatibilityRegistry()
     val updatePlanner = UpdatePlanner(compatibilityRegistry)
 
-    init {
-        // Keep the settings mirror + network metering fresh.
-        val connectivity =
-            appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        updaterSettings.isMetered = try {
-            connectivity?.isActiveNetworkMetered ?: false
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     fun close() {
         downloadCoordinator.stop()
         database.close()
@@ -134,6 +133,5 @@ class AppContainer(
         @Volatile var updateNotifications: Boolean = true
         @Volatile var autoUpdateChecks: Boolean = true
         @Volatile var checkIntervalHours: Long = 12L
-        @Volatile var isMetered: Boolean = false
     }
 }

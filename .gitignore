@@ -1,6 +1,9 @@
 # Gradle
 .gradle/
 build/
+# …but NOT the plugin implementation package app.taiyoshi.build
+# (a 'build/' pattern would otherwise swallow build-engine's sources).
+!build-engine/src/main/kotlin/app/taiyoshi/build/
 !gradle/wrapper/gradle-wrapper.jar
 
 # Android Studio / IDE

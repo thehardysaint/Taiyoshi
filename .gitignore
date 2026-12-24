@@ -30,3 +30,8 @@ __pycache__/
 
 # Logs
 *.log
+
+# Kotlin source packages legitimately named "build" (e.g. .../creator/build/)
+# must survive the generic build/ rule above (Gradle outputs live at
+# module-root build/, never under src/).
+!**/src/**/build/

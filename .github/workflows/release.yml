@@ -55,10 +55,12 @@ jobs:
             x86_64-linux-android
 
       - name: Compile all ABI variants
-        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/compile-native.sh
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/compile-native.sh
 
       - name: Verify JNI symbols in all ABIs
-        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/verify-native-symbols.sh
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" scripts/verify-native-symbols.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -108,10 +110,12 @@ jobs:
           TAIYOSHI_STORE_PASSWORD: ${{ secrets.TAIYOSHI_STORE_PASSWORD }}
           TAIYOSHI_KEY_ALIAS: ${{ secrets.TAIYOSHI_KEY_ALIAS }}
           TAIYOSHI_KEY_PASSWORD: ${{ secrets.TAIYOSHI_KEY_PASSWORD }}
-        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease --stacktrace
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" ./gradlew assembleRelease --stacktrace
 
       - name: Verify ABI coverage
-        run: "$GITHUB_WORKSPACE/scripts/ci-run.sh" python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-run.sh" python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
 
       - name: Inspect package identity
         run: |

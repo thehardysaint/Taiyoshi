@@ -1,6 +1,25 @@
 # Session Memory — Taiyoshi (branch arena/3f104c97-taiyoshi)
 
 # Current State
+**MILESTONE 2 (Extension Provider + Compatibility Engine) COMPLETE** as of 2026-12-24:
+branch tip `3366e7f`, `scripts/jvm-verify.sh` → `OK (133 tests)`, GitHub Actions run
+**51596578597 = success** (all 6 jobs: JVM, Android build incl. Gradle unit tests +
+`assembleDebug` + five-APK ABI verification, Rust host+target checks, JNI round-trip,
+build-script tests, release structure check). Four repository formats parser-validated
+against real fixtures (Keiyoushi index.json/index.pb 1743 exts, Suwayomi, yuzono) in
+`domain/repositories/src/test/resources/repository/` (see SOURCES.md); evidence-based
+compat engine (5 verdicts + confidence + cited lib bands Mihon 1.6 / Komikku+SY 1.4,1.6;
+unverified forks never return COMPATIBLE); targeted `<queries>` only — QUERY_ALL_PACKAGES
+removed; Room schema v2 additive migration (no destructive fallback); probe-before-add +
+cancellable syncs in Repositories; Explore catalog via CatalogQuery (cross-repo dedup,
+sorts, details dialog, verdict chips); manual reader selection (ReaderSelection port,
+DataStore-backed). Deliverables: `docs/compatibility.md` (evidence matrix) +
+`docs/extension-provider-report.md` (completion report with honest limitations).
+Remaining follow-ups (documented, not blocking): fetch J2K/AZ/original-Tachiyomi loader
+sources when GitHub rate limit allows to verify their lib bands; on-device validation.
+
+---
+# Previous (Foundation) state
 **MILESTONE "FOUNDATION" COMPLETE and committed as `d154a64`** (working tree clean, 133 files).
 Everything is written: 18 Gradle modules + build-engine included build, app entry/DI/navigation,
 6 Compose destinations (Home, Explore, Installed, Repositories, Creator, Settings), core

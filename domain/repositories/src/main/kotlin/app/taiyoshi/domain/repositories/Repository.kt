@@ -19,6 +19,10 @@ data class Repository(
     val lastGoodSyncAt: Long? = null,
     val lastAttemptAt: Long? = null,
     val lastError: String? = null,
+    /** Index format detected at the last successful sync (`RepositoryFormat.name`). */
+    val lastIndexFormat: String? = null,
+    /** SHA-256 signing-key fingerprint published by the repository, when valid. */
+    val signingKeyFingerprint: String? = null,
 ) {
     val isTrusted: Boolean get() = userTrusted
 }

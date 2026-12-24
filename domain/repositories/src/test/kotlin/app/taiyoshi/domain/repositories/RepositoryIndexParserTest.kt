@@ -59,7 +59,7 @@ class RepositoryIndexParserTest {
             }
         """.trimIndent()
         val parsed = RepositoryIndexParser.parse(fetched(json))
-        assertEquals("Keiyoushi", parsed.name)
+        assertEquals("Keiyoushi", parsed.meta.name)
         assertEquals(1, parsed.extensions.size)
         assertEquals(true, parsed.extensions.first().nsfw)
     }

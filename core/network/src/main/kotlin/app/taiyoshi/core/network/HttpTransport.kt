@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -47,7 +48,11 @@ class HttpTransport(
         try {
             val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
             val call = client.newCall(request)
-            currentCoroutineContext().invokeOnCancellation { call.cancel() }
+            // Cancel the OkHttp call if the coroutine is cancelled so
+            // the blocking execute() below cannot outlive the caller.
+            currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause != null) call.cancel()
+            }
 
             val response = try {
                 call.execute()

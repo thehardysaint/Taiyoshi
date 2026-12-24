@@ -32,6 +32,7 @@ dependencies {
     implementation(project(":core:preferences"))
     implementation(project(":core:security"))
     implementation(project(":domain:repositories"))
+    implementation(project(":domain:updates"))
 
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)

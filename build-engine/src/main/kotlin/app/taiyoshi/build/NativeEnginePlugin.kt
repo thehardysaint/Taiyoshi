@@ -1,6 +1,7 @@
 package app.taiyoshi.build
 
 import java.io.File
+import org.gradle.api.Action
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.Exec
@@ -30,18 +31,25 @@ class NativeEnginePlugin : Plugin<Project> {
         val rootDir = project.rootProject.projectDir
         val nativeLibsDir = File(rootDir, "build/native-libs")
 
-        val buildTask = project.tasks.register("buildNativeEngine", Exec::class.java) { task ->
-            task.group = "native"
-            task.description = "Cross-compiles libtaiyoshi-engine.so for all Android ABIs"
-            task.workingDir = rootDir
-            task.commandLine("bash", "scripts/compile-native.sh")
-            task.inputs.file(File(rootDir, "scripts/compile-native.sh"))
-            task.inputs.dir(File(rootDir, "native/taiyoshi-engine/src"))
-            task.inputs.file(File(rootDir, "native/taiyoshi-engine/Cargo.toml"))
-            task.outputs.dir(nativeLibsDir)
-        }
+        // Explicit Action SAM constructors: the kotlin-dsl bundle also
+        // exposes vararg/receiver-lambda overloads that make trailing
+        // lambdas ambiguous (and illegal for vararg positions).
+        val buildTask = project.tasks.register(
+            "buildNativeEngine",
+            Exec::class.java,
+            Action { task ->
+                task.group = "native"
+                task.description = "Cross-compiles libtaiyoshi-engine.so for all Android ABIs"
+                task.workingDir = rootDir
+                task.commandLine("bash", "scripts/compile-native.sh")
+                task.inputs.file(File(rootDir, "scripts/compile-native.sh"))
+                task.inputs.dir(File(rootDir, "native/taiyoshi-engine/src"))
+                task.inputs.file(File(rootDir, "native/taiyoshi-engine/Cargo.toml"))
+                task.outputs.dir(nativeLibsDir)
+            },
+        )
 
-        project.tasks.matching { it.name == "preBuild" }.configureEach { preBuild ->
+        project.tasks.matching { it.name == "preBuild" }.configureEach(Action { preBuild ->
             val skipProperty = project.providers
                 .gradleProperty("taiyoshi.skipNative")
                 .map(String::toBoolean)
@@ -53,7 +61,7 @@ class NativeEnginePlugin : Plugin<Project> {
                     listOf(buildTask)
                 }
             })
-        }
+        })
     }
 }
 

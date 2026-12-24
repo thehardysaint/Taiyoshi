@@ -16,7 +16,7 @@ tests.
 | 6 | Never report download as installation | UI states separate `downloading` / `readyToInstall` / `installing`; `UpdatePlanner` re-scans packages after install and only then marks `INSTALLED` | `UpdatePlannerTest`, `InstalledViewModel` |
 | 7 | Validate repository URLs + index schema | `RepositoryValidator` (schema, package name syntax, URL/HTTPS policy, size caps); indexes parsed size-limited (`HttpTransport` caps index bytes) | `RepositoryValidatorTest`, `HttpTransportTest` |
 | 8 | Certificate pinning per repository | `CertificatePinning` pins SHA-256 fingerprints per repository (persisted in Room); trust decisions are explicit and user-visible (`userTrusted`) | `CertificatePinningTest` |
-| 9 | Secrets out of source control | Signing keys come from `TAIYOSHI_STORE_*` env vars (see `app/build.gradle.kts`); CI falls back to an ephemeral key **and announces it**; no keystores committed | repo audit |
+| 9 | Secrets out of source control; release identity is persistent | Signing keys come from `TAIYOSHI_STORE_*` env vars only; `packageRelease` fails without them; the release workflow fails closed when its signing secret is missing — no ephemeral key can be published (docs/signing.md) | repo audit + workflow preflight |
 
 ## Threat model (summary)
 

@@ -86,8 +86,11 @@ scripts/compile-native.sh          # -> build/native-libs/<abi>/
 python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
 ```
 
-Debug/release signing comes from `TAIYOSHI_STORE_*` environment variables
-(never committed); without them CI signs with an ephemeral key and says so.
+Signing is strict: **debug** uses the temporary platform debug keystore;
+**release** requires the persistent identity from `TAIYOSHI_STORE_*`
+environment variables — release builds and the release workflow **fail**
+when it is missing (no ephemeral key can ever be published). See
+[docs/signing.md](docs/signing.md).
 
 - CI (tests + debug build): `.github/workflows/ci.yml`
 - Release (native + 5 APKs + verification + GitHub release): `.github/workflows/release.yml`

@@ -19,16 +19,32 @@ android {
         versionName = "0.1.0"
     }
 
-    // --- Signing: supplied via env in CI (TAIYOSHI_STORE_FILE/…), optional locally
-    val storeFilePath = System.getenv("TAIYOSHI_STORE_FILE")
-        ?: (project.findProperty("taiyoshi.storeFile") as String?)
+    // --- Signing: strict debug/release separation (docs/signing.md).
+    //
+    // Debug: platform debug keystore — temporary, auto-provisioned, never
+    //        used for anything published.
+    // Release: MUST use the persistent signing identity supplied via
+    //        TAIYOSHI_STORE_* environment variables. A release build
+    //        without them FAILS at packaging time unless the developer
+    //        explicitly opts in with -Ptaiyoshi.allowUnsignedRelease=true
+    //        for local experiments — no CI workflow sets that flag.
+    val releaseEnv = mapOf(
+        "storeFile" to System.getenv("TAIYOSHI_STORE_FILE"),
+        "storePassword" to System.getenv("TAIYOSHI_STORE_PASSWORD"),
+        "keyAlias" to System.getenv("TAIYOSHI_KEY_ALIAS"),
+        "keyPassword" to System.getenv("TAIYOSHI_KEY_PASSWORD"),
+    )
+    val releaseSigningReady = releaseEnv.values.all { !it.isNullOrBlank() }
+    val allowUnsignedRelease =
+        (project.findProperty("taiyoshi.allowUnsignedRelease") as String?) == "true"
+
     signingConfigs {
-        if (storeFilePath != null) {
+        if (releaseSigningReady) {
             create("release") {
-                storeFile = file(storeFilePath)
-                storePassword = System.getenv("TAIYOSHI_STORE_PASSWORD")
-                keyAlias = System.getenv("TAIYOSHI_KEY_ALIAS")
-                keyPassword = System.getenv("TAIYOSHI_KEY_PASSWORD")
+                storeFile = file(releaseEnv.getValue("storeFile")!!)
+                storePassword = releaseEnv["storePassword"]
+                keyAlias = releaseEnv["keyAlias"]
+                keyPassword = releaseEnv["keyPassword"]
             }
         }
     }
@@ -46,6 +62,19 @@ android {
         debug {
             // Debug and release stay fully separate configurations.
             isMinifyEnabled = false
+        }
+    }
+
+    if (!releaseSigningReady && !allowUnsignedRelease) {
+        tasks.matching { it.name == "packageRelease" }.configureEach {
+            doFirst {
+                throw GradleException(
+                    "Release signing is not configured. Set TAIYOSHI_STORE_FILE / " +
+                        "TAIYOSHI_STORE_PASSWORD / TAIYOSHI_KEY_ALIAS / TAIYOSHI_KEY_PASSWORD " +
+                        "(see docs/signing.md), or pass " +
+                        "-Ptaiyoshi.allowUnsignedRelease=true for a local unsigned build.",
+                )
+            }
         }
     }
 

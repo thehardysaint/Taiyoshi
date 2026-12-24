@@ -62,7 +62,7 @@ for entry in "${TARGETS[@]}"; do
 
   env_var="CARGO_TARGET_$(echo "$triple" | tr '[:lower:]-' '[:upper:]_')_LINKER"
   echo "==> Building $triple ($abi)"
-  env "$env_var="$linker" \
+  env "$env_var=$linker" \
     cargo build --manifest-path "$MANIFEST" --target "$triple" --release --quiet
 
   so="native/taiyoshi-engine/target/$triple/release/libtaiyoshi_engine.so"

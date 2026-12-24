@@ -3,6 +3,11 @@ name: Release (5 APKs)
 # Mandatory release artifact set:
 #   Taiyoshi-armv7.apk, Taiyoshi-arm64.apk, Taiyoshi-x86.apk,
 #   Taiyoshi-x86_64.apk, Taiyoshi-universal.apk
+#
+# Signing policy (docs/signing.md): a release REQUIRES the persistent
+# signing identity stored in the TAIYOSHI_STORE_B64 secret. If the secret
+# is missing the workflow FAILS — it never falls back to an ephemeral key
+# and never publishes an artifact signed with one.
 on:
   push:
     tags: ["v*"]
@@ -15,8 +20,23 @@ env:
   NDK_VERSION: "26.3.11579264"
 
 jobs:
+  preflight:
+    name: Release preflight (signing identity required)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require persistent signing secret
+        env:
+          TAIYOSHI_STORE_B64: ${{ secrets.TAIYOSHI_STORE_B64 }}
+        run: |
+          if [ -z "$TAIYOSHI_STORE_B64" ]; then
+            echo "::error::TAIYOSHI_STORE_B64 is not configured. Refusing to build or publish a release without the persistent signing identity. Provision it per docs/signing.md (gh secret set TAIYOSHI_STORE_B64 ...), then re-run."
+            exit 1
+          fi
+          echo "Persistent signing secret present (value not displayed)."
+
   native-engine:
     name: Rust engine (4 ABIs)
+    needs: preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +59,11 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
         run: scripts/compile-native.sh
 
+      - name: Verify JNI symbols in all ABIs
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+        run: scripts/verify-native-symbols.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: native-libs
@@ -46,7 +71,7 @@ jobs:
           if-no-files-found: error
 
   build-apks:
-    name: Build + verify 5 APKs
+    name: Build + verify 5 APKs (signed)
     needs: native-engine
     runs-on: ubuntu-latest
     steps:
@@ -67,33 +92,45 @@ jobs:
           name: native-libs
           path: build/native-libs/
 
-      - name: Prepare signing key
+      - name: Materialize signing key (never echoed)
         env:
           TAIYOSHI_STORE_B64: ${{ secrets.TAIYOSHI_STORE_B64 }}
         run: |
-          if [ -n "$TAIYOSHI_STORE_B64" ]; then
-            echo "$TAIYOSHI_STORE_B64" | base64 -d > "$HOME/taiyoshi.keystore"
-            echo "TAIYOSHI_STORE_FILE=$HOME/taiyoshi.keystore" >> "$GITHUB_ENV"
-            echo "Using repository signing secret."
-          else
-            echo "::warning::No TAIYOSHI_STORE_B64 secret — signing with an EPHEMERAL CI key. Artifacts installable but NOT the official release key."
-            keytool -genkeypair -keystore "$HOME/taiyoshi.keystore" \
-              -storepass taiyoshi -keypass taiyoshi \
-              -alias taiyoshi -keyalg RSA -keysize 2048 -validity 30 \
-              -dname "CN=Taiyoshi CI Ephemeral"
-            echo "TAIYOSHI_STORE_FILE=$HOME/taiyoshi.keystore" >> "$GITHUB_ENV"
-            echo "TAIYOSHI_STORE_PASSWORD=taiyoshi" >> "$GITHUB_ENV"
-            echo "TAIYOSHI_KEY_ALIAS=taiyoshi" >> "$GITHUB_ENV"
-            echo "TAIYOSHI_KEY_PASSWORD=taiyoshi" >> "$GITHUB_ENV"
-          fi
+          umask 077
+          printf '%s' "$TAIYOSHI_STORE_B64" | base64 -d > "$RUNNER_TEMP/taiyoshi.keystore"
+          test -s "$RUNNER_TEMP/taiyoshi.keystore" || { echo "::error::decoded keystore is empty"; exit 1; }
+          echo "TAIYOSHI_STORE_FILE=$RUNNER_TEMP/taiyoshi.keystore" >> "$GITHUB_ENV"
+          echo "Keystore materialized without printing any secret."
 
       - name: Build release APKs (ABI splits + universal)
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+          TAIYOSHI_STORE_PASSWORD: ${{ secrets.TAIYOSHI_STORE_PASSWORD }}
+          TAIYOSHI_KEY_ALIAS: ${{ secrets.TAIYOSHI_KEY_ALIAS }}
+          TAIYOSHI_KEY_PASSWORD: ${{ secrets.TAIYOSHI_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Verify ABI coverage
         run: python3 scripts/verify-apk-abis.py app/build/outputs/apk/release/
+
+      - name: Inspect package identity
+        run: |
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          "$AAPT2" dump badging app/build/outputs/apk/release/Taiyoshi-universal.apk \
+            | grep -E "^package:|^native-code:"
+
+      - name: Verify signatures (same certificate on all five)
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          CERTS=""
+          for apk in app/build/outputs/apk/release/Taiyoshi-*.apk; do
+            echo "--- $apk"
+            "$APKSIGNER" verify --print-certs "$apk" | grep -E "Verified using|Signer #1 certificate SHA-256"
+            fp=$("$APKSIGNER" verify --print-certs "$apk" | grep "Signer #1 certificate SHA-256" | awk '{print $NF}')
+            CERTS="$CERTS $fp"
+          done
+          uniq_count=$(echo $CERTS | tr ' ' '\n' | sort -u | grep -c .)
+          [ "$uniq_count" -eq 1 ] || { echo "FAIL: APKs signed with different certificates"; exit 1; }
 
       - name: Collect artifacts
         run: |
@@ -124,4 +161,4 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" dist/*.apk \
             --title "Taiyoshi ${GITHUB_REF_NAME}" \
-            --notes "Automated release: armv7, arm64, x86, x86_64, and universal APKs. Every artifact contains libtaiyoshi-engine.so for its ABI(s) — verified by scripts/verify-apk-abis.py."
+            --notes "Automated release: armv7, arm64, x86, x86_64, and universal APKs. Every artifact contains libtaiyoshi-engine.so for its ABI(s) — verified by scripts/verify-apk-abis.py and scripts/verify-native-symbols.sh. Signed with the persistent release identity."

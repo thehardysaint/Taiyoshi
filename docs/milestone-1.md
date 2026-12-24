@@ -119,8 +119,10 @@ serialization plugin is applied only where `@Serializable` is used.
 3. `publish-release` job attaches all five to the GitHub release.
 
 Same package (`app.taiyoshi.taiyoshi`), same versionCode, same signing
-key for all five. CI signing: `TAIYOSHI_STORE_B64` secret when present,
-otherwise an **ephemeral** key with an explicit workflow warning.
+key for all five. Release signing is **fail-closed**: the release
+workflow refuses to start without the persistent `TAIYOSHI_STORE_B64`
+secret (docs/signing.md); CI-only structural checks use a throwaway key
+that is never published.
 
 ## 4. Honest limitations
 

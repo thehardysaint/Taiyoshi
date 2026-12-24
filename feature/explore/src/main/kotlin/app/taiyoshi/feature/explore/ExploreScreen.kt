@@ -248,7 +248,7 @@ private fun VerdictChip(verdict: CompatibilityVerdict?) {
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
         )
-        CompatibilityVerdict.PARTIALLY_COMPATIBLE -> Triple(
+        CompatibilityVerdict.PARTIAL -> Triple(
             "Partial",
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.onTertiaryContainer,
@@ -312,7 +312,7 @@ private fun DetailsDialog(
                             when (item.verdict) {
                                 CompatibilityVerdict.COMPATIBLE -> "compatible"
                                 CompatibilityVerdict.INCOMPATIBLE -> "incompatible"
-                                CompatibilityVerdict.PARTIALLY_COMPATIBLE -> "partially compatible"
+                                CompatibilityVerdict.PARTIAL -> "partially compatible"
                                 CompatibilityVerdict.UNSUPPORTED -> "unsupported"
                                 CompatibilityVerdict.UNKNOWN, null -> "unknown"
                             },

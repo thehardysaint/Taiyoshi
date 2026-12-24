@@ -16,5 +16,6 @@ dependencies {
     implementation(project(":domain:extensions"))
     implementation(project(":domain:repositories"))
     implementation(project(":domain:compatibility"))
+    implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }

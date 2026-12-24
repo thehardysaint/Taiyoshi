@@ -98,7 +98,7 @@ class UpdatePlannerTest {
             detectedReaders = emptyList(),
         )
         assertEquals(UpdateStatus.UPDATE_BLOCKED, candidate.status)
-        assertTrue(candidate.blockedReasons.any { it.contains("No compatible reader") })
+        assertTrue(candidate.blockedReasons.any { it.contains("No reader detected") })
     }
 
     @Test
@@ -112,7 +112,13 @@ class UpdatePlannerTest {
             detectedReaders = listOf(mihonReader),
         )
         assertEquals(UpdateStatus.UPDATE_BLOCKED, candidate.status)
-        assertTrue(candidate.blockedReasons.any { it.contains("Not compatible") })
+        assertTrue(
+            candidate.blockedReasons.any {
+                it.contains("Incompatible") ||
+                    it.contains("unverified") ||
+                    it.contains("partially")
+            },
+        )
         assertEquals(
             app.taiyoshi.domain.compatibility.CompatibilityVerdict.INCOMPATIBLE,
             candidate.compatibilityVerdicts["MIHON"],
@@ -131,7 +137,13 @@ class UpdatePlannerTest {
             detectedReaders = listOf(j2k),
         )
         assertEquals(UpdateStatus.UPDATE_BLOCKED, candidate.status)
-        assertTrue(candidate.blockedReasons.any { it.contains("Not compatible") })
+        assertTrue(
+            candidate.blockedReasons.any {
+                it.contains("Incompatible") ||
+                    it.contains("unverified") ||
+                    it.contains("partially")
+            },
+        )
     }
 
     @Test

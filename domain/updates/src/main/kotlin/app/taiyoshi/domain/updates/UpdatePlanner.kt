@@ -24,11 +24,22 @@ enum class UpdateStatus {
 data class UpdateCandidate(
     val installed: InstalledExtension,
     val available: AvailableExtension,
+    /** Repository that won the deterministic duplicate resolution. */
     val repository: Repository,
     val status: UpdateStatus,
     val blockedReasons: List<String> = emptyList(),
     val compatibilityVerdicts: Map<ReaderForkKey, CompatibilityVerdict> = emptyMap(),
-)
+    /** Other repositories that also carry this package (provenance). */
+    val alternateRepositoryIds: List<String> = emptyList(),
+) {
+    /** Human-readable provenance line for the UI. */
+    fun provenance(): String = buildString {
+        append("from ").append(repository.name)
+        if (alternateRepositoryIds.isNotEmpty()) {
+            append(" (also in ").append(alternateRepositoryIds.size).append(" more)")
+        }
+    }
+}
 
 typealias ReaderForkKey = String
 
@@ -54,6 +65,8 @@ class UpdatePlanner(
         availableByPackage: Map<String, AvailableExtension>,
         repositories: Map<String, Repository>,
         detectedReaders: List<InstalledReaderApp> = emptyList(),
+        /** package → other repository ids carrying it (from CatalogQuery). */
+        duplicatesByPackage: Map<String, List<String>> = emptyMap(),
     ): List<UpdateCandidate> {
         return installed.mapNotNull { ext ->
             val available = availableByPackage[ext.packageName] ?: return@mapNotNull UpdateCandidate(
@@ -64,19 +77,36 @@ class UpdatePlanner(
                 status = UpdateStatus.NOT_IN_INDEX,
             )
             val repo = repositories[available.repositoryId] ?: return@mapNotNull null
-            buildCandidate(ext, available, repo, detectedReaders)
+            buildCandidate(
+                ext, available, repo, detectedReaders,
+                alternateRepositoryIds = duplicatesByPackage[ext.packageName].orEmpty(),
+            )
         }
     }
 
-    /** Decides the status of a single installed extension. */
+    /**
+     * Decides the status of a single installed extension.
+     *
+     * Blocked reasons are differentiated so the UI can explain WHY:
+     * trust missing, no reader at all, compatibility *unverified*
+     * (unknown lib band), only *partial* evidence, or an explicit
+     * *incompatibility*. Unknown is never folded into "works".
+     */
     fun buildCandidate(
         installed: InstalledExtension,
         available: AvailableExtension,
         repository: Repository,
         detectedReaders: List<InstalledReaderApp> = emptyList(),
+        alternateRepositoryIds: List<String> = emptyList(),
     ): UpdateCandidate {
         if (available.versionCode <= installed.versionCode) {
-            return UpdateCandidate(installed, available, repository, UpdateStatus.UP_TO_DATE)
+            return UpdateCandidate(
+                installed = installed,
+                available = available,
+                repository = repository,
+                status = UpdateStatus.UP_TO_DATE,
+                alternateRepositoryIds = alternateRepositoryIds,
+            )
         }
 
         val blocked = mutableListOf<String>()
@@ -86,21 +116,46 @@ class UpdatePlanner(
 
         val verdicts = linkedMapOf<ReaderForkKey, CompatibilityVerdict>()
         if (detectedReaders.isEmpty()) {
-            blocked += "No compatible reader application detected"
+            blocked += "No reader detected — compatibility cannot be verified"
         } else {
             var anyCompatible = false
+            var anyIncompatible = false
+            var anyUnknown = false
+            var anyPartial = false
             for (reader in detectedReaders) {
                 val fork = app.taiyoshi.domain.compatibility.ReaderFork
                     .fromApplicationId(reader.packageName)
                 val adapter = compatibilityRegistry.adapterFor(fork)
-                val assessment = adapter.assess(available, app.taiyoshi.domain.compatibility
-                    .CompatibilityContext(installedReader = reader, detectedReaders = detectedReaders,
-                        installed = installed))
+                val assessment = adapter.assess(
+                    available,
+                    app.taiyoshi.domain.compatibility.CompatibilityContext(
+                        installedReader = reader,
+                        detectedReaders = detectedReaders,
+                        installed = installed,
+                    ),
+                )
                 verdicts[fork.name] = assessment.verdict
-                if (assessment.isCompatible) anyCompatible = true
+                when (assessment.verdict) {
+                    CompatibilityVerdict.COMPATIBLE -> anyCompatible = true
+                    CompatibilityVerdict.INCOMPATIBLE,
+                    CompatibilityVerdict.UNSUPPORTED,
+                    -> anyIncompatible = true
+                    CompatibilityVerdict.UNKNOWN -> anyUnknown = true
+                    CompatibilityVerdict.PARTIAL -> anyPartial = true
+                }
             }
             if (!anyCompatible) {
-                blocked += "Not compatible with any detected reader"
+                blocked += when {
+                    anyIncompatible ->
+                        "Incompatible with the detected reader" +
+                            if (anyUnknown) " (unverified for others)" else ""
+                    anyUnknown ->
+                        "Compatibility unverified — the reader's supported extension " +
+                            "band is unknown for this update"
+                    anyPartial ->
+                        "Compatibility only partially verified — automatic update blocked"
+                    else -> "Compatibility could not be determined"
+                }
             }
         }
 
@@ -111,6 +166,7 @@ class UpdatePlanner(
             status = if (blocked.isEmpty()) UpdateStatus.UPDATE_AVAILABLE else UpdateStatus.UPDATE_BLOCKED,
             blockedReasons = blocked,
             compatibilityVerdicts = verdicts,
+            alternateRepositoryIds = alternateRepositoryIds,
         )
     }
 

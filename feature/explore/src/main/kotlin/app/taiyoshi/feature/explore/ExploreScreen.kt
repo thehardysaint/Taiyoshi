@@ -301,7 +301,11 @@ private fun DetailsDialog(
                     "Sources",
                     ext.sources.joinToString("\n") { src ->
                         "${src.name} (${src.language})" +
-                            (src.mirrors.size > 1 ? " +${src.mirrors.size - 1} mirrors" : "")
+                            if (src.mirrors.size > 1) {
+                                " +${src.mirrors.size - 1} mirrors"
+                            } else {
+                                ""
+                            }
                     }.ifBlank { "—" },
                 )
                 DetailLine(
